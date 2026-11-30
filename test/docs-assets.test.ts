@@ -1,0 +1,508 @@
+// 详情页与本地静态图的契约门禁：深色海报版。
+// 每项检查都配一条变异负例，确认检查本身真的能拒绝对应错误。
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const pkgDir = path.join(import.meta.dirname, "..");
+const DETAILS = [
+  {
+    file: "docs/DETAIL.md",
+    locale: "locale/en.json",
+    images: [
+      "images/capability-map.svg",
+      "images/gate-flow.svg",
+      "images/checks-repair.svg",
+      "images/settings-card.svg",
+      "images/remote-run.svg",
+    ],
+  },
+  {
+    file: "docs/DETAIL.zh.md",
+    locale: "locale/zh.json",
+    images: [
+      "images/capability-map.zh.svg",
+      "images/gate-flow.zh.svg",
+      "images/checks-repair.zh.svg",
+      "images/settings-card.zh.svg",
+      "images/remote-run.zh.svg",
+    ],
+  },
+] as const;
+const SVG_FILES = [
+  "docs/images/capability-map.svg",
+  "docs/images/capability-map.zh.svg",
+  "docs/images/gate-flow.svg",
+  "docs/images/gate-flow.zh.svg",
+  "docs/images/checks-repair.svg",
+  "docs/images/checks-repair.zh.svg",
+  "docs/images/settings-card.svg",
+  "docs/images/settings-card.zh.svg",
+  "docs/images/remote-run.svg",
+  "docs/images/remote-run.zh.svg",
+] as const;
+const GATE_FLOW_FILES = ["docs/images/gate-flow.svg", "docs/images/gate-flow.zh.svg"] as const;
+const MUTATION_TARGET = "docs/images/capability-map.svg";
+const EXTERNAL_REFERENCE = "external reference";
+const EVENT_ATTRIBUTES = "event attributes";
+const DUPLICATE_ID = "duplicate id";
+const MISSING_XMLNS = "missing xmlns";
+const MISSING_TITLE = "missing unique title";
+const MISSING_DESCRIPTION = "missing unique desc";
+const SIZE_MISMATCH = "size must be 1180 wide with a matching viewBox of at least 720";
+const SIZE_TOO_SHORT = "size must be at least 720 tall";
+
+interface DetailEntry {
+  file: string;
+  locale: string;
+  images: readonly string[];
+}
+
+interface Mutation {
+  name: string;
+  change: (source: string) => string;
+  expected: string;
+}
+
+interface GateFlowMeta {
+  lang: string;
+  titleId: string;
+  descId: string;
+}
+
+const GATE_FLOW_META: Record<(typeof GATE_FLOW_FILES)[number], GateFlowMeta> = {
+  "docs/images/gate-flow.svg": { lang: "en", titleId: "dsh-gf-title", descId: "dsh-gf-desc" },
+  "docs/images/gate-flow.zh.svg": {
+    lang: "zh-CN",
+    titleId: "dsh-gate-v2-title",
+    descId: "dsh-gate-v2-desc",
+  },
+};
+const FORBIDDEN_TOKENS = ["<script", "<foreignObject", "animate", "@import"] as const;
+const IMAGE_PATTERN = /!\[[^\]]*\]\((?<target>[^)\s]+)/gu;
+const ALT_PATTERN = /!\[(?<alt>[^\]]*)\]\([^)]*\)/gu;
+const ID_REF_PATTERN = /(?:href|src)\s*=\s*["']#(?<hash>[^"']+)["']|url\(#(?<url>[^)]+)\)/gu;
+const DEFINED_ID_PATTERN = /\bid="(?<id>[^"]+)"/gu;
+const EXTERNAL_REFERENCE_PATTERN = /(?:href|src)\s*=\s*["'](?:https?:)?\/\//u;
+const EVENT_ATTRIBUTE_PATTERN = /\son[a-z]+\s*=/u;
+const SVG_OPEN_PATTERN = /^<svg\b/mu;
+const SVG_ROOT_PATTERN = /<svg\b[^>]*>/u;
+const IMAGE_ROLE = 'role="img"';
+const TITLE_PATTERN = /<title[^>]*>[^<]+<\/title>/u;
+const DESC_PATTERN = /<desc[^>]*>[^<]+<\/desc>/u;
+const TITLE_ID_PATTERN = /<title\b[^>]*\sid="(?<id>[^"]+)"/gu;
+const DESC_ID_PATTERN = /<desc\b[^>]*\sid="(?<id>[^"]+)"/gu;
+
+function imageTargets(text: string): string[] {
+  const targets: string[] = [];
+  for (const match of text.matchAll(IMAGE_PATTERN)) {
+    const target = match.groups?.["target"] ?? "";
+    if (target !== "") {
+      targets.push(target);
+    }
+  }
+  return targets;
+}
+
+function allIds(source: string): string[] {
+  const ids: string[] = [];
+  for (const match of source.matchAll(DEFINED_ID_PATTERN)) {
+    const id = match.groups?.["id"] ?? "";
+    if (id !== "") {
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+function definedIds(source: string): Set<string> {
+  return new Set(allIds(source));
+}
+
+function idRefs(source: string): string[] {
+  const refs: string[] = [];
+  for (const match of source.matchAll(ID_REF_PATTERN)) {
+    const ref = match.groups?.["hash"] ?? match.groups?.["url"] ?? "";
+    if (ref !== "") {
+      refs.push(ref);
+    }
+  }
+  return refs;
+}
+
+function idsMatching(source: string, pattern: RegExp): Set<string> {
+  const ids = new Set<string>();
+  for (const match of source.matchAll(pattern)) {
+    const id = match.groups?.["id"] ?? "";
+    if (id !== "") {
+      ids.add(id);
+    }
+  }
+  return ids;
+}
+
+function pushIf(problems: string[], condition: boolean, message: string): void {
+  if (condition) {
+    problems.push(message);
+  }
+}
+
+function attr(tag: string, name: string): string | undefined {
+  return new RegExp(`\\b${name}="([^"]*)"`, "u").exec(tag)?.[1];
+}
+
+/** 宽度固定 1180，高度随内容增长（门禁流程 752、设置卡 852、中文 888），只要求
+ *  viewBox 与实际 height 同源且不小于 720；硬钉 720 会把长海报裁掉底部内容。 */
+function svgSizeProblems(source: string): string[] {
+  const svgTag = /<svg\b[^>]*>/u.exec(source)?.[0] ?? "";
+  const width = /\bwidth="(?<width>\d+)"/u.exec(svgTag)?.groups?.["width"];
+  const height = /\bheight="(?<height>\d+)"/u.exec(svgTag)?.groups?.["height"];
+  const box = /viewBox="0 0 (?<width>\d+) (?<height>\d+)"/u.exec(svgTag)?.groups;
+  if (box === undefined) {
+    return [SIZE_MISMATCH];
+  }
+  if (
+    width !== "1180" ||
+    box["width"] !== "1180" ||
+    height === undefined ||
+    box["height"] === undefined ||
+    height !== box["height"]
+  ) {
+    return [SIZE_MISMATCH];
+  }
+  if (Number(height) < 720) {
+    return [SIZE_TOO_SHORT];
+  }
+  return [];
+}
+
+function svgShellProblems(source: string): string[] {
+  if (!SVG_OPEN_PATTERN.test(source)) {
+    return ["not an svg"];
+  }
+  const problems: string[] = [];
+  pushIf(problems, !source.includes('xmlns="http://www.w3.org/2000/svg"'), MISSING_XMLNS);
+  problems.push(...svgSizeProblems(source));
+  pushIf(problems, !source.includes(IMAGE_ROLE), "missing role");
+
+  const rootTag = SVG_ROOT_PATTERN.exec(source)?.[0] ?? "";
+  const labelledBy = (attr(rootTag, "aria-labelledby") ?? "").split(/\s+/u).filter(Boolean);
+  const describedBy = (attr(rootTag, "aria-describedby") ?? "").split(/\s+/u).filter(Boolean);
+  const defined = definedIds(source);
+  if (labelledBy.length === 0) {
+    problems.push("missing aria-labelledby");
+  }
+  for (const id of [...labelledBy, ...describedBy]) {
+    pushIf(problems, !defined.has(id), `unresolved aria id #${id}`);
+  }
+
+  if (labelledBy.length > 0) {
+    const titleIds = idsMatching(source, TITLE_ID_PATTERN);
+    const descIds = idsMatching(source, DESC_ID_PATTERN);
+    const accessible = [...labelledBy, ...describedBy];
+    pushIf(
+      problems,
+      titleIds.size === 0 || !accessible.some((id) => titleIds.has(id)),
+      "title must be referenced by aria",
+    );
+    pushIf(
+      problems,
+      descIds.size === 0 || !accessible.some((id) => descIds.has(id)),
+      "desc must be referenced by aria",
+    );
+  }
+  pushIf(problems, !TITLE_PATTERN.test(source), "empty title");
+  pushIf(problems, !DESC_PATTERN.test(source), "empty desc");
+
+  const ids = allIds(source);
+  pushIf(problems, ids.length !== new Set(ids).size, DUPLICATE_ID);
+
+  const lower = source.toLowerCase();
+  for (const token of FORBIDDEN_TOKENS) {
+    pushIf(problems, lower.includes(token.toLowerCase()), `forbidden ${token}`);
+  }
+  return problems;
+}
+
+function svgSourceProblems(source: string): string[] {
+  const problems = svgShellProblems(source);
+  pushIf(problems, EVENT_ATTRIBUTE_PATTERN.test(source), EVENT_ATTRIBUTES);
+  const defined = definedIds(source);
+  for (const ref of idRefs(source)) {
+    pushIf(problems, !defined.has(ref), `unresolved #${ref}`);
+  }
+  pushIf(problems, EXTERNAL_REFERENCE_PATTERN.test(source), EXTERNAL_REFERENCE);
+  return problems;
+}
+
+async function svgProblems(rel: string): Promise<string[]> {
+  return svgSourceProblems(await readFile(path.join(pkgDir, rel), "utf8"));
+}
+
+async function detailProblems(entry: DetailEntry): Promise<string[]> {
+  const text = await readFile(path.join(pkgDir, entry.file), "utf8");
+  const refs = imageTargets(text);
+  const problems: string[] = [];
+  if (refs.length !== entry.images.length) {
+    problems.push(`detail must contain exactly ${String(entry.images.length)} images`);
+    return problems;
+  }
+  for (const [index, image] of entry.images.entries()) {
+    if (refs[index] !== image) {
+      problems.push(`image ${String(index + 1)} target must be ${image}`);
+    }
+    const alt = [...text.matchAll(ALT_PATTERN)][index]?.groups?.["alt"] ?? "";
+    if (alt.trim().length < 20) {
+      problems.push(`image ${String(index + 1)} alt too short`);
+    }
+  }
+  return problems;
+}
+
+/** 门禁流程是 v2 语义版式：6 个编号步骤、双语语言标记、单一可访问名称与描述。
+ *  不再复刻 v1 的像素网格（卡片 y 坐标 / 74px 高度 / marker 路径），那组数字与版式
+ *  强绑定，改版时会把内容回归误报成设计缺陷；这里只钉语义与可读性下限。 */
+function gateFlowProblems(source: string, meta: GateFlowMeta): string[] {
+  const problems: string[] = [];
+  const rootTag = SVG_ROOT_PATTERN.exec(source)?.[0] ?? "";
+  pushIf(problems, attr(rootTag, "lang") !== meta.lang, `language must be ${meta.lang}`);
+  pushIf(
+    problems,
+    attr(rootTag, "aria-labelledby") !== meta.titleId,
+    "title must be the only accessible name",
+  );
+  pushIf(problems, attr(rootTag, "aria-describedby") !== meta.descId, MISSING_DESCRIPTION);
+  if (!source.includes(`<title id="${meta.titleId}">`)) {
+    problems.push(MISSING_TITLE);
+  }
+  if (!source.includes(`<desc id="${meta.descId}">`)) {
+    problems.push(MISSING_DESCRIPTION);
+  }
+
+  const ids = allIds(source);
+  pushIf(problems, ids.length !== new Set(ids).size, DUPLICATE_ID);
+
+  const steps = Array.from(
+    source.matchAll(/<text\b[^>]*>\s*(?<n>[1-6])\s*<\/text>/gu),
+    (match) => match.groups?.["n"] ?? "",
+  );
+  if (steps.length !== 6 || new Set(steps).size !== 6) {
+    problems.push("flow must contain steps 1..6");
+  }
+
+  const fontSizes = Array.from(source.matchAll(/font-size="(?<size>\d+(?:\.\d+)?)"/gu), (match) =>
+    Number(match.groups?.["size"]),
+  );
+  pushIf(
+    problems,
+    fontSizes.some((size) => Number.isFinite(size) && size < 12),
+    "text must not be smaller than 12px",
+  );
+  pushIf(
+    problems,
+    !source.includes("dsh-gf-mono") && !source.includes('font-family="monospace"'),
+    "code identifiers must use mono styling",
+  );
+  return problems;
+}
+
+const SAFE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="title" aria-describedby="desc"><title id="title">safe</title><desc id="desc">safe diagram</desc><defs><linearGradient id="paint"></linearGradient></defs><style>.a { fill: url(#paint); }</style><rect fill="url(#paint)"/><use href="#paint"/></svg>`;
+
+const GATE_FLOW_SAFE = `<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" lang="en" xml:lang="en" aria-labelledby="dsh-gf-title" aria-describedby="dsh-gf-desc" font-size="14"><title id="dsh-gf-title">safe flow</title><desc id="dsh-gf-desc">safe flow diagram</desc><text class="dsh-gf-mono">gate</text><text>1</text><text>2</text><text>3</text><text>4</text><text>5</text><text>6</text></svg>`;
+
+describe("detail pages reference the local images", () => {
+  it("each detail lists exactly its expected images with informative alt text", async () => {
+    const results = await Promise.all(DETAILS.map((entry) => detailProblems(entry)));
+    for (const result of results) {
+      expect(result).toStrictEqual([]);
+    }
+  });
+
+  it("locale meta.detail points at the pinned detail doc", async () => {
+    const entries = await Promise.all(
+      DETAILS.map(async (entry) => ({
+        entry,
+        locale: JSON.parse(await readFile(path.join(pkgDir, entry.locale), "utf8")) as {
+          meta?: { detail?: string };
+        },
+      })),
+    );
+    for (const { entry, locale } of entries) {
+      expect(locale.meta?.detail).toBe(entry.file);
+    }
+  });
+});
+
+describe("svg poster contract", () => {
+  it.each(SVG_FILES)("clean poster: %s", async (file) => {
+    await expect(svgProblems(file)).resolves.toStrictEqual([]);
+  });
+
+  const mutations: Mutation[] = [
+    {
+      name: "non-svg documents are rejected",
+      change: (source: string) => source.replace("<svg ", "<div "),
+      expected: "not an svg",
+    },
+    {
+      name: "external image reference is rejected",
+      change: (source: string) =>
+        source.replace('href="#paint"', 'href="https://example.com/icon.svg"'),
+      expected: EXTERNAL_REFERENCE,
+    },
+    {
+      name: "unresolved internal symbol is rejected",
+      change: (source: string) => source.replace('href="#paint"', 'href="#missing-symbol"'),
+      expected: "unresolved #missing-symbol",
+    },
+    {
+      name: "missing accessible name is rejected",
+      change: (source: string) => source.replace(' aria-labelledby="title"', ""),
+      expected: "missing aria-labelledby",
+    },
+    {
+      name: "unresolved accessible id is rejected",
+      change: (source: string) =>
+        source.replace('aria-labelledby="title"', 'aria-labelledby="ghost title"'),
+      expected: "unresolved aria id #ghost",
+    },
+    {
+      name: "empty title is rejected",
+      change: (source: string) => source.replace(">safe</title>", "></title>"),
+      expected: "empty title",
+    },
+    {
+      name: "empty description is rejected",
+      change: (source: string) => source.replace(">safe diagram</desc>", "></desc>"),
+      expected: "empty desc",
+    },
+    {
+      name: "scripts are rejected",
+      change: (source: string) => source.replace("</svg>", "<script/></svg>"),
+      expected: "forbidden <script",
+    },
+    {
+      name: "event handler attributes are rejected",
+      change: (source: string) => source.replace("<rect ", '<rect onclick="void 0" '),
+      expected: EVENT_ATTRIBUTES,
+    },
+    {
+      name: "foreignObject is rejected",
+      change: (source: string) => source.replace("</svg>", "<foreignObject></foreignObject></svg>"),
+      expected: "forbidden <foreignObject",
+    },
+    {
+      name: "animation elements are rejected",
+      change: (source: string) => source.replace("</svg>", "<animate/></svg>"),
+      expected: "forbidden animate",
+    },
+    {
+      name: "css imports are rejected",
+      change: (source: string) => source.replace("</svg>", '<style>@import "x";</style></svg>'),
+      expected: "forbidden @import",
+    },
+    {
+      name: "missing svg namespace is rejected",
+      change: (source: string) => source.replace('xmlns="http://www.w3.org/2000/svg" ', ""),
+      expected: MISSING_XMLNS,
+    },
+    {
+      name: "wrong poster size is rejected",
+      change: (source: string) => source.replace('height="720"', 'height="721"'),
+      expected: SIZE_MISMATCH,
+    },
+    {
+      name: "missing viewBox is rejected",
+      change: (source: string) => source.replace(' viewBox="0 0 1180 720"', ""),
+      expected: SIZE_MISMATCH,
+    },
+    {
+      name: "missing image role is rejected",
+      change: (source: string) => source.replace(' role="img"', ""),
+      expected: "missing role",
+    },
+    {
+      name: "duplicate ids are rejected",
+      change: (source: string) => source.replace("</svg>", '<g id="paint"></g></svg>'),
+      expected: DUPLICATE_ID,
+    },
+  ];
+
+  it("every check rejects its own mutation", () => {
+    for (const mutation of mutations) {
+      const mutated = mutation.change(SAFE_SVG);
+      expect(mutated).not.toBe(SAFE_SVG);
+      expect(svgSourceProblems(mutated)).toStrictEqual([mutation.expected]);
+    }
+  });
+
+  it("poster size and accessibility shell are structural", async () => {
+    const source = await readFile(path.join(pkgDir, MUTATION_TARGET), "utf8");
+    expect(svgSizeProblems(source)).toStrictEqual([]);
+    expect(source).toContain(IMAGE_ROLE);
+  });
+});
+
+describe("gate flow poster contract", () => {
+  it.each(GATE_FLOW_FILES)("clean gate flow: %s", async (file) => {
+    const source = await readFile(path.join(pkgDir, file), "utf8");
+    expect(gateFlowProblems(source, GATE_FLOW_META[file])).toStrictEqual([]);
+  });
+
+  const mutations: Mutation[] = [
+    {
+      name: "wrong language is rejected",
+      change: (source: string) => source.replace('lang="en"', 'lang="fr"'),
+      expected: "language must be en",
+    },
+    {
+      name: "folding desc into the accessible name is rejected",
+      change: (source: string) =>
+        source.replace(
+          'aria-labelledby="dsh-gf-title"',
+          'aria-labelledby="dsh-gf-title dsh-gf-desc"',
+        ),
+      expected: "title must be the only accessible name",
+    },
+    {
+      name: "missing accessible description is rejected",
+      change: (source: string) => source.replace(' aria-describedby="dsh-gf-desc"', ""),
+      expected: MISSING_DESCRIPTION,
+    },
+    {
+      name: "missing unique title is rejected",
+      change: (source: string) => source.replace('id="dsh-gf-title"', 'id="other-title"'),
+      expected: MISSING_TITLE,
+    },
+    {
+      name: "duplicate ids are rejected",
+      change: (source: string) => source.replace("</svg>", '<g id="dsh-gf-title"></g></svg>'),
+      expected: DUPLICATE_ID,
+    },
+    {
+      name: "missing step is rejected",
+      change: (source: string) => source.replace(">3</text>", ">x</text>"),
+      expected: "flow must contain steps 1..6",
+    },
+    {
+      name: "undersized text is rejected",
+      change: (source: string) =>
+        source.replace("<text>1</text>", '<text font-size="11.9">1</text>'),
+      expected: "text must not be smaller than 12px",
+    },
+    {
+      name: "unstylised code identifier is rejected",
+      change: (source: string) => source.replace('class="dsh-gf-mono"', 'class="body"'),
+      expected: "code identifiers must use mono styling",
+    },
+  ];
+
+  it("gate flow checks reject their own mutations", () => {
+    const en = GATE_FLOW_META["docs/images/gate-flow.svg"];
+    for (const mutation of mutations) {
+      const mutated = mutation.change(GATE_FLOW_SAFE);
+      expect(mutated).not.toBe(GATE_FLOW_SAFE);
+      expect(gateFlowProblems(mutated, en)).toStrictEqual([mutation.expected]);
+    }
+  });
+});

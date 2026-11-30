@@ -7,8 +7,8 @@
 // 把 `quality-gate` merge 进了官方的 `LocaleNamespaceMap`（见下面）。插值不放进字典（官方字典是一张
 // 扁平的字符串表）：带变量的整行用官方的 `{name}` 占位符，由宿主侧的 Translate 渲染，本文件只存整条
 // 字符串。
-import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots";
-import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/lib/locale";
+import type { TranslateNS as OfficialTranslateNS } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/client";
 
 /** 本包设置卡产出的全部界面文案。 */
 export interface UiMessages {
@@ -85,23 +85,23 @@ export interface UiMessages {
 
 /**
  * 本包的文案命名空间 merge 进官方的 `LocaleNamespaceMap`（installed
- * `dsh-client-ui-slots/lib/types/index.d.ts:22-31`「Locale namespace table. Dictionary
+ * `dsh-client-ui-slots/lib/types/client/index.d.ts`「Locale namespace table. Dictionary
  * owners extend via declaration merging (exactly like {@link SlotMap} …)」）。这不是可有可无的
  * 改善：官方 `LocaleRuntime.bind` 有两条重载（installed
- * `dsh-client-locale/lib/types/client/index.d.ts:219` 那条带类型的、:226 的
- * `bind(ns: string): Translate` 不带类型的那条）。不 merge 时本包的命名空间只能走后面那条，
+ * `dsh-client-locale/lib/types/client/index.d.ts` 那条带类型的、未类型化的
+ * `bind(ns: string): Translate` 那条）。不 merge 时本包的命名空间只能走后面那条，
  * 拿回来的 `t` 接受任何 `string` 键——卡片需要的那种只认本包键的 `t` 就**没有任何官方来源**，
  * 本地只能继续手写一个官方给不出的函数类型。实测把下面这一行撤掉（本包不再 merge），
  * 官方 `LocaleDictOf` 和 `TranslateNS` 允许的命名空间立刻只剩宿主包 merge 的那三个
  * （`Type '"quality-gate"' does not satisfy the constraint
  * '"common" | "pluginManager" | "settings.locale"'`，TS2344）：merge 是键的取值范围进入官方类型的
  * **唯一**入口。
- * merge 之后键集由官方 `TranslateNS<NS>`（`dsh-client-ui-slots/lib/types/index.d.ts:67`，
- * `= Translate<LocaleKeysOf<N>>`，:45/:59）表达，`t("拼错的键")` 在编译期报错。
+ * merge 之后键集由官方 `TranslateNS<NS>`（`dsh-client-ui-slots/lib/types/client/index.d.ts`，
+ * `= Translate<LocaleKeysOf<N>>`，同文件）表达，`t("拼错的键")` 在编译期报错。
  * ⚠ 表键必须是字面量（interface 的键位不接受计算属性），所以下面那个常量是这个值的唯一来源，
  * client-entry.ts 的 `NS` 按它的类型 `LocaleNs` 标注：两边一旦不一致，那一行就在编译期报错。
  */
-declare module "@deepseek-ai/dsh-client-ui-slots" {
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
   interface LocaleNamespaceMap {
     /** 本包设置卡的全部界面文案键。 */
     "quality-gate": keyof UiMessages;
@@ -121,11 +121,11 @@ const LOCALE_NS_KEY = "quality-gate" as const;
 export type LocaleNs = typeof LOCALE_NS_KEY;
 
 /**
- * 卡片取文案用的函数类型来自官方 `TranslateNS<N>`（installed `dsh-client-ui-slots/lib/types/index.d.ts:67`，
- * `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) => string`，同文件 `:45`）：
+ * 卡片取文案用的函数类型来自官方 `TranslateNS<N>`（installed `dsh-client-ui-slots/lib/types/client/index.d.ts`，
+ * `= Translate<LocaleKeysOf<N>>`，而 `Translate<K> = (key: K, params?) => string`，同文件）：
  * 键的范围是上面 merge 进去的 `keyof UiMessages`，**加上**官方 `common` 命名空间里的共享词
  * （官方 `LocaleKeysOf` 取的就是这两个的并集：宿主在本命名空间里没找到时会去 common 里找，
- * 见 installed dsh-client-locale/lib/client.js:1425），函数类型完全由官方给出。
+ * 见 installed dsh-client-locale/lib/client.js），函数类型完全由官方给出。
  */
 export type Translate = OfficialTranslateNS<typeof LOCALE_NS_KEY>;
 

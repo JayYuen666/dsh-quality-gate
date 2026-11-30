@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" role="img" lang="en" xml:lang="en" aria-labelledby="dsh-gf-title" aria-describedby="dsh-gf-desc">
+  <title id="dsh-gf-title">DSH PLUGIN · GATE FLOW &#8212; The turn cannot settle until checks run</title>
+  <desc id="dsh-gf-desc">Six-step serial flow: end the turn, read successful edits, merge teammates, find the project root, run checks within a 300-second budget, and classify pass, code-failure, or not-run. A pass ends the flow, a code-failure injects a fix, and not-run triggers a notice. Quota exhaustion, insufficient budget, and missing dependencies are not-run; side outputs never block the flow. Only exit 0 passes.</desc>
+  <defs>
+    <linearGradient id="dsh-gf-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#0f0d17"/><stop offset="1" stop-color="#0a0a12"/></linearGradient>
+    <radialGradient id="dsh-gf-violet" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-gf-blue" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#60a5fa" stop-opacity=".14"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+    <linearGradient id="dsh-gf-accent"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-gf-band"><stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    <linearGradient id="dsh-gf-pill"><stop offset="0" stop-color="#a78bfa" stop-opacity=".16"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-gf-tile-paint" x2="100%" y2="100%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".20"/><stop offset="1" stop-color="#6d4fd4" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="dsh-gf-number-paint" x2="0%" y2="100%"><stop offset="0" stop-color="#a78bfa"/><stop offset=".55" stop-color="#a78bfa"/><stop offset="1" stop-color="#6d4fd4"/></linearGradient>
+    <pattern id="dsh-gf-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 .5H34 M.5 0V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <style>
+    .dsh-gf-bold{fill:#f2f5fb;font-weight:700} .dsh-gf-copy{fill:#d6deec;fill-opacity:.82}
+    .dsh-gf-mono{font-family:ui-monospace,Menlo,Consolas,'Liberation Mono',monospace}
+    .dsh-gf-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10}
+    .dsh-gf-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07} .dsh-gf-side{fill:#fff;fill-opacity:.03;stroke:#a78bfa;stroke-opacity:.45;stroke-width:1.1}
+    .dsh-gf-tile{fill:url(#dsh-gf-tile-paint);stroke:#a78bfa;stroke-opacity:.28}
+    .dsh-gf-icon{fill:none;stroke:#a78bfa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round} .dsh-gf-warn{stroke:#f7ad31}
+    .dsh-gf-badge{fill:url(#dsh-gf-number-paint);opacity:.92} .dsh-gf-num{fill:#0b0d12;font-size:13.5px;font-weight:700;text-anchor:middle}
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-gf-bg)"/><rect width="1180" height="720" fill="url(#dsh-gf-violet)"/><rect width="1180" height="720" fill="url(#dsh-gf-blue)"/>
+    <rect width="1180" height="720" fill="url(#dsh-gf-grid)"/><rect width="1180" height="3" fill="url(#dsh-gf-band)" opacity=".495"/>
+  </g>
+  <g font-family="Inter,system-ui,-apple-system,'Segoe UI',Arial,sans-serif" font-size="14">
+    <text x="56" y="44" font-size="12.5" font-weight="700" letter-spacing="2.2" fill="url(#dsh-gf-accent)">DSH PLUGIN · GATE FLOW</text>
+    <text x="56" y="81" font-size="31" class="dsh-gf-bold">The turn cannot settle until checks run</text>
+    <text x="56" y="110" font-size="15" fill="#94a0b6" fill-opacity=".85">Budgeted, serial, and honest: <tspan class="dsh-gf-mono">not-run</tspan> is never disguised as a pass.</text>
+    <rect x="880" y="45" width="184" height="30" rx="15" fill="url(#dsh-gf-pill)" stroke="#a78bfa" stroke-opacity=".4"/><circle cx="898" cy="60" r="3.5" fill="#a78bfa"/>
+    <text x="911" y="64.5" font-size="12.5" font-weight="700" fill="#a78bfa">budget 300 s / turn</text>
+    <rect x="1076" y="36" width="48" height="48" rx="14" class="dsh-gf-tile"/><svg x="1088" y="48" width="24" height="24" viewBox="0 0 24 24" class="dsh-gf-icon"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 11v2a2 2 0 0 0 2 2h4"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
+
+    <g transform="translate(56 132)">
+      <path d="M28 76v8m-3-3 3 3 3-3 M28 162v8m-3-3 3 3 3-3 M28 248v8m-3-3 3 3 3-3 M28 334v8m-3-3 3 3 3-3 M28 420v8m-3-3 3 3 3-3" fill="none" stroke="#a78bfa" stroke-opacity=".78" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <g><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">1</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <text x="102" y="31" font-size="16.5" class="dsh-gf-bold">Turn ends</text><text x="102" y="52" class="dsh-gf-copy"><tspan class="dsh-gf-mono">agent/turn-stopping</tspan> · root session · inbox clear</text></g>
+      <g transform="translate(0 86)"><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">2</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z M14 2v4a2 2 0 0 0 2 2h4"/></svg>
+        <text x="102" y="26" font-size="16.5" class="dsh-gf-bold">Read successful edits</text><text x="102" y="44" class="dsh-gf-copy dsh-gf-mono">edit / write /<tspan x="102" y="61">str_replace_editor / apply_patch</tspan></text></g>
+      <g transform="translate(0 172)"><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">3</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><circle cx="9" cy="7" r="4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <text x="102" y="31" font-size="16.5" class="dsh-gf-bold">Merge teammates</text><text x="102" y="52" class="dsh-gf-copy">busy teammates defer; idle merge incrementally</text></g>
+      <g transform="translate(0 258)"><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">4</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><path d="M8 12h4 M14 6h-2v12h2"/><rect x="2" y="10" width="6" height="4" rx="1"/><rect x="14" y="4" width="8" height="4" rx="1"/><rect x="14" y="16" width="8" height="4" rx="1"/></svg>
+        <text x="102" y="31" font-size="16.5" class="dsh-gf-bold">Find project root</text><text x="102" y="52" class="dsh-gf-copy">markers upward; upgrade only if gate appears</text></g>
+      <g transform="translate(0 344)"><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">5</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><path d="M6 3l14 9-14 9Z"/></svg>
+        <text x="102" y="31" font-size="16.5" class="dsh-gf-bold">Run checks in budget</text><text x="102" y="52" class="dsh-gf-copy">serial; 5 s reserved per later gate (min 5 s)</text></g>
+      <g transform="translate(0 430)"><rect width="504" height="74" rx="14" class="dsh-gf-panel"/><circle cx="28" cy="37" r="14" class="dsh-gf-badge"/><text x="28" y="42" class="dsh-gf-num">6</text><rect x="52" y="21" width="32" height="32" rx="10" class="dsh-gf-tile"/>
+        <svg x="58" y="27" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon"><path d="M2 12h4l3-9 6 18 3-9h4"/></svg>
+        <text x="102" y="26" font-size="16.5" class="dsh-gf-bold">Classify &amp; loop</text><text x="102" y="44" class="dsh-gf-copy"><tspan class="dsh-gf-mono">pass</tspan> → done · <tspan class="dsh-gf-mono">code-failure</tspan> → inject fix ·</text><text x="102" y="61" class="dsh-gf-copy"><tspan class="dsh-gf-mono">not-run</tspan> → notify</text></g>
+    </g>
+
+    <g transform="translate(584 132)">
+      <rect width="540" height="256" rx="14" class="dsh-gf-panel"/><text x="20" y="29" font-size="12" font-weight="700" letter-spacing="1.6" fill="#f7ad31">EXCEPTIONS</text>
+      <path d="M20 109.5H520 M20 179.5H520" fill="none" stroke="#fff" stroke-opacity=".07"/>
+      <g transform="translate(20 55)"><rect width="32" height="32" rx="9" class="dsh-gf-tile"/><svg x="6" y="6" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon dsh-gf-warn"><circle cx="12" cy="12" r="10"/><path d="M4.9 4.9l14.2 14.2"/></svg>
+        <text x="46" y="13" class="dsh-gf-bold">Quota exhausted</text><text x="46" y="34" class="dsh-gf-copy">one gave-up notice, then silence until a clean pass</text></g>
+      <g transform="translate(20 125)"><rect width="32" height="32" rx="9" class="dsh-gf-tile"/><svg x="6" y="6" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon dsh-gf-warn"><path d="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z M12 9v4 M12 17h.01"/></svg>
+        <text x="46" y="13" class="dsh-gf-bold">Budget under 5 s</text><text x="46" y="34" class="dsh-gf-copy">remaining gates recorded <tspan class="dsh-gf-mono">not-run</tspan> with a skipped list</text></g>
+      <g transform="translate(20 195)"><rect width="32" height="32" rx="9" class="dsh-gf-tile"/><svg x="6" y="6" width="20" height="20" viewBox="0 0 24 24" class="dsh-gf-icon dsh-gf-warn"><path d="M12 2l9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"/></svg>
+        <text x="46" y="13" class="dsh-gf-bold">Deps not installed</text><text x="46" y="34" class="dsh-gf-copy"><tspan class="dsh-gf-mono">pnpm</tspan> root with lockfile but no <tspan class="dsh-gf-mono">node_modules</tspan> → <tspan class="dsh-gf-mono">not-run</tspan></text></g>
+    </g>
+    <g transform="translate(584 402)">
+      <rect width="540" height="234" rx="14" class="dsh-gf-side"/><text x="20" y="30" font-size="12" font-weight="700" letter-spacing="1.6" fill="#60a5fa">SIDE OUTPUTS (never block the flow)</text>
+      <g fill="#a78bfa" fill-opacity=".8"><circle cx="23" cy="54" r="2.2"/><circle cx="23" cy="102" r="2.2"/><circle cx="23" cy="150" r="2.2"/><circle cx="23" cy="179" r="2.2"/></g>
+      <text x="38" y="59" class="dsh-gf-copy"><tspan class="dsh-gf-mono">lessonLoop.report</tspan>: source <tspan class="dsh-gf-mono">quality-gate</tspan></text><text x="38" y="78" class="dsh-gf-copy">category <tspan class="dsh-gf-mono">gate-failure / gate-not-run</tspan></text>
+      <text x="38" y="107" class="dsh-gf-copy">memory gateway push: <tspan class="dsh-gf-mono">code-failure</tspan> only,<tspan x="38" y="126">URL + credentials required</tspan></text>
+      <text x="38" y="155" class="dsh-gf-copy"><tspan class="dsh-gf-mono">forge diff</tspan> annotations from stored diagnostics</text>
+      <text x="38" y="184" class="dsh-gf-copy">injected messages: <tspan class="dsh-gf-mono">gateFailed / gateNotRun</tspan>,<tspan x="38" y="203">one per follow-up</tspan></text>
+    </g>
+    <g transform="translate(56 650)"><rect width="1068" height="46" rx="14" class="dsh-gf-soft"/><rect width="3" height="46" rx="1.5" fill="url(#dsh-gf-accent)"/>
+      <text x="534" y="28" text-anchor="middle" class="dsh-gf-copy">Only <tspan class="dsh-gf-mono">exit 0</tspan> passes; timeout, missing tools and sandbox denials report as <tspan class="dsh-gf-mono">not-run</tspan> and are never dressed up as a pass.</text></g>
+  </g>
+</svg>

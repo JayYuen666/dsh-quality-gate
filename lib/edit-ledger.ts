@@ -2,13 +2,15 @@
 import { z } from "zod";
 import type { ProjectionDefinition } from "@deepseek-ai/dsh-session-projection";
 import type { SessionHeader } from "@deepseek-ai/dsh-session";
-import type { SessionEvent, ToolResultRecord } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
 import {
+  type SessionEvent,
+  type ToolResultRecord,
   editPathOf,
   editPathsOf,
   toolEventRowsOf,
-} from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+  fieldOf,
+  isRecord,
+} from "@jayyuen66/dsh-plugin-shared/tool";
 import { EDIT_TOOLS } from "./accumulator.ts";
 
 export const EDIT_LEDGER_KEY = "quality-gate.edit-ledger";
@@ -95,9 +97,9 @@ const entrySchema = z.object({
   outcome: z.enum(["ok", "rejected", "aborted", "failed"]),
 });
 
-/** 宿主投影包自带一份 zod（4.4.3），与本包 catalog 里的 4.6.7 在 `exactOptionalPropertyTypes`
- *  下不是同一个 `ZodType` 类型；本包只把 schema 交给宿主调用 `safeParse`，运行期形状一致，
- *  所以按宿主声明的 `stateSchema` 类型做一次受限的类型转换。 */
+/** 宿主投影包自带的 zod 与本包 catalog 里的 zod 不是同一个实例，类型上也不是同一个
+ *  `ZodType`（`exactOptionalPropertyTypes` 下互不兼容）；本包只把 schema 交给宿主调用
+ *  `safeParse`，运行期形状一致，所以按宿主声明的 `stateSchema` 类型做一次受限的类型转换。 */
 type LedgerStateSchema = ProjectionDefinition<
   typeof EDIT_LEDGER_KEY,
   EditLedgerState
@@ -179,7 +181,7 @@ export const editLedgerProjection = {
       }));
       edits = [...edits, ...additions];
     }
-    if (result !== undefined && result.callId !== undefined && result.callId !== "") {
+    if (result !== undefined) {
       edits = settleEntry(edits, result.callId, editOutcomeOf(result));
     }
     const bounded =

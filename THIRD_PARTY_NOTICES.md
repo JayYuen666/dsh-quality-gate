@@ -45,8 +45,9 @@
 profile 里的那一份实例，所以不存在"把第三方源码打进发布包"的情形，本文件也就不需要附各包的
 许可证全文。
 
-- `@jayyuen66/dsh-plugin-shared`（MIT）——普通依赖。`lib/locale`、`lib/tool-events`、
-  `lib/lesson-bus`、`lib/record`、`lib/project-key` 五个子路径来自它。
+- `@jayyuen66/dsh-plugin-shared`（MIT）——普通依赖。`host.js` 值导入它的
+  `internal/tool/*` 子路径：`locale`、`tool-events`、`lesson-bus`、`record`、`project-key`、
+  `instance-lock`、`placeholder`、`remote-marker`、`session-cwd` 与 `path-scope`。
 - `zod`（MIT）——普通依赖。`lib/edit-ledger.ts` 的投影状态和 `src/client-entry.ts` 设置卡里
   已保存的值与待保存的草稿都用它校验形状；client 产物按宿主的 `PLATFORM_MODULES` 保持 `require("zod")` 外部化。
 - `typescript`（Apache-2.0）——普通依赖，`tsc` 这条门禁的兜底入口。
@@ -56,9 +57,12 @@ profile 里的那一份实例，所以不存在"把第三方源码打进发布�
   `dsh-session-title`、`dsh-agent`、`dsh-llm`、`dsh-credentials`、`dsh-scope`、
   `dsh-subprocess`、`dsh-package-manifest`、`dsh-api-remotes`、`dsh-client-locale`、
   `dsh-client-store`、`dsh-client-ui-layout`、`dsh-client-ui-plugin-manager`、
-  `dsh-client-ui-renderer`、`dsh-client-ui-settings`、`dsh-client-ui-slots`。
-  除了 `dsh-credentials`（值导入 `credentialRef` 和 `isCredentialRefName`）与 `schemastery`
-  （值导入 `Schema`）之外，其余都只用来取类型。
+  `dsh-client-ui-renderer`、`dsh-client-ui-settings`、`dsh-client-ui-slots`、
+  `dsh-fs-patch`、`dsh-output-retention`、`dsh-typert-protocol`。
+  除了 `dsh-credentials`（值导入 `credentialRef` 和 `isCredentialRefName`）、
+  `dsh-typert-protocol`（值导入 `TypertRemoteService` 基类）与 `schemastery`
+  （值导入 `Schema`）之外，其余宿主包在本仓只用于类型检查，或仅作为 peer 装载契约
+  （如 `dsh-fs-patch`、`dsh-output-retention`），产物里没有对它们的运行期 import。
 
 依赖的形状由 `test/publish-manifest.test.ts` 钉住：`@deepseek-ai/*` 出现在 `dependencies` 就判失败
 ——那会让使用者自己的 profile 里再装一份宿主的实现，和正在运行的宿主并存。

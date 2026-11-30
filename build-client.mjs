@@ -4,7 +4,7 @@
 // 构建 client.js：rolldown 把 src/client-entry.ts 打包为 CJS（react / zod / shared 的 client 精确外置），再包进
 // window.__ModuleLoader__.load({ id, factory }) 这层 UMD 外壳。id 取 package.json 的 name，
 // 与 dsh.client 模块表键一致。
-// 编排（外置哪些模块说明符（说明符）、store 路径折叠（collapseStorePaths）、外壳 拼装）统一实现在
+// 编排（外置哪些模块说明符、store 路径折叠（collapseStorePaths）、外壳 拼装）统一实现在
 // @jayyuen66/dsh-plugin-shared/lib/build-client；本文件只声明入口与生成头。REACT_RUNTIME_MODULES 转导出给
 // pack-check.mjs：这些说明符由宿主模块表在装载时提供，既不在 dependencies 也不在
 // peerDependencies，核对发布产物时要按"宿主会提供"来判断它们合法，而不是按"manifest 里声明了没有"。
@@ -44,9 +44,18 @@ export async function buildClient() {
   // rolldown 是原生构建依赖：放到真正构建时才加载，这样只用本文件转导出的部分和单 chunk
   // 校验的调用方（pack-check.mjs、test/build-client.test.ts）不必安装它。
   const { rolldown } = await import("rolldown");
+  const { parseAst } = await import("rolldown/parseAst");
+  /**
+   * 注入给 build-client 的解析器：产物里的 require 调用判据读 AST，不再扫文本。
+   * @param {string} code
+   * @param {string} id
+   * @returns {unknown}
+   */
+  const parseClientBody = (code, id) => parseAst(code, { lang: "js" }, id);
   return buildClientBundle({
     root,
     rolldown,
+    parseAst: parseClientBody,
     entry: ENTRY,
     externals: CLIENT_EXTERNALS,
     minify: true,

@@ -14,7 +14,8 @@
 // - 尽力而为：超时上限 5 秒（AbortSignal.timeout 把 DNS 与连接阶段都算在内），
 //   错误由调用方 catch（绝不能拖住门禁的主流程）；
 // - 不依赖别的插件：quality-gate 在 dsh 侧跨项目时不 import gateway 插件的目录，只依赖 node
-//   内建和同仓 ../shared/lib（与 lesson-loop 共用同一个记忆条目键的生成函数，随 bundle 一起装载）。
+//   内建和 @jayyuen66/dsh-plugin-shared/tool 的 deriveProjectKey（与 lesson-loop 共用同一个
+//   记忆条目键的生成函数）。
 
 import { buildFeedbackText } from "./feedback-content.ts";
 import type { GateFeedbackInput } from "./feedback-content.ts";

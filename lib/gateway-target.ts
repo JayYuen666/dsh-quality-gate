@@ -8,7 +8,7 @@
 // 一律在**调用时**解析，不做成模块级常量：在模块求值时读环境变量会把值定在 import 那一刻——测试改
 // 环境变量无效（只能 resetModules），使用者的配置也永远赶不上第一次 import。
 
-import { deriveProjectKey } from "@jayyuen66/dsh-plugin-shared/lib/project-key";
+import { deriveProjectKey } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 匹配基址末尾的斜杠。 */
 const TRAILING_SLASHES = /\/+$/u;

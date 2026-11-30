@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" overflow="hidden"
+     xml:lang="zh-CN" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc"
+     font-size="13" font-family="Inter, system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+  <title id="dsh-title">DSH 插件 · 回合结束门禁 — 每个回合的编辑都要过这道闸</title>
+  <desc id="dsh-desc">回合内成功编辑的代码文件，在回合落定前按项目根重跑检查。预算 300 秒 · 注入 2 次。只有 exit 0 才算通过；超时、缺工具与沙箱拒绝一律报 not-run，绝不伪装成通过。</desc>
+  <style>
+    .dsh-t,.dsh-h{fill:#f2f5fb;font-weight:700}.dsh-h{font-size:16px}.dsh-copy{fill:#d6deec;fill-opacity:.82;font-size:14px}
+    .dsh-muted,.dsh-tool{fill:#94a0b6;fill-opacity:.85}.dsh-tool{font-size:13px;text-anchor:end}
+    .dsh-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10}.dsh-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07}
+    .dsh-icon{fill:none;stroke:#a78bfa;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .dsh-link{fill:none;stroke:#94a0b6;stroke-opacity:.65;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+  <defs>
+    <linearGradient id="dsh-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#0f0d17"/><stop offset="1" stop-color="#0a0a12"/></linearGradient>
+    <radialGradient id="dsh-glow-purple"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-glow-blue"><stop offset="0" stop-color="#60a5fa" stop-opacity=".14"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+    <linearGradient id="dsh-top"><stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/><stop offset=".5" stop-color="#60a5fa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-accent"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-budget"><stop offset="0" stop-color="#a78bfa" stop-opacity=".16"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-icon-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".20"/><stop offset="1" stop-color="#6d4fd4" stop-opacity=".24"/></linearGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <g id="dsh-card"><rect width="340" height="104" rx="18" class="dsh-panel"/><rect x="18" y="16" width="36" height="36" rx="10" fill="url(#dsh-icon-bg)" stroke="#a78bfa" stroke-opacity=".28"/></g>
+    <symbol id="dsh-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+    <symbol id="dsh-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="dsh-tree" viewBox="0 0 24 24"><rect x="13" y="4" width="8" height="4" rx="1"/><rect x="13" y="16" width="8" height="4" rx="1"/><rect x="2" y="10" width="7" height="4" rx="1"/><path d="M9 12h2M13 6h-2v12h2"/></symbol>
+    <symbol id="dsh-checklist" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+    <symbol id="dsh-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9Z"/></symbol>
+    <symbol id="dsh-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+    <symbol id="dsh-package" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m7.5 4.27 9 5.15M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+    <symbol id="dsh-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="dsh-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4ZM22 2 11 13"/></symbol>
+  </defs>
+  <g aria-hidden="true"><rect width="1180" height="720" fill="url(#dsh-bg)"/><circle cx="1014.8" cy="0" r="330" fill="url(#dsh-glow-purple)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-glow-blue)"/><rect width="1180" height="720" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-top)" opacity=".9"/></g>
+  <text x="56" y="46" font-weight="700" fill="url(#dsh-accent)">DSH 插件 · 回合结束门禁</text>
+  <text x="56" y="84" font-size="32" class="dsh-t">每个回合的编辑都要过这道闸</text>
+  <text x="56" y="116" font-size="15" class="dsh-muted">回合内成功编辑的代码文件，在回合落定前按项目根重跑检查。</text>
+  <g transform="translate(908 50)">
+    <rect width="216" height="46" rx="14" fill="url(#dsh-budget)" stroke="#a78bfa" stroke-opacity=".4"/><rect x="7" y="7" width="32" height="32" rx="9" fill="url(#dsh-icon-bg)" stroke="#a78bfa" stroke-opacity=".28"/>
+    <use href="#dsh-gauge" xlink:href="#dsh-gauge" x="13" y="13" width="20" height="20" class="dsh-icon" aria-hidden="true"/><text x="51" y="28" font-size="14" font-weight="700" fill="#a78bfa">预算 300 秒 · 注入 2 次</text>
+  </g>
+  <g class="dsh-link" aria-hidden="true">
+    <path d="M402 202H418V568H402M402 324H418M402 446H418M746 380H762M762 324V568" stroke-opacity=".46"/>
+    <path d="M418 380H434M428 376l6 4-6 4M762 324H778M772 320l6 4-6 4M762 446H778M772 442l6 4-6 4M762 568H778M772 564l6 4-6 4"/>
+    <path d="M762 324V202H778" stroke-dasharray="4 3"/>
+    <g fill="#94a0b6" stroke="none"><circle cx="418" cy="380" r="2.4"/><circle cx="762" cy="380" r="2.4"/></g>
+  </g>
+  <g transform="translate(56 150)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-clock" xlink:href="#dsh-clock" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">回合结束钩子</text><text x="66" y="64" class="dsh-copy">agent/turn-stopping，仅根会话<tspan x="66" y="84">读本回合的成功编辑</tspan></text></g>
+  <g transform="translate(56 272)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-tree" xlink:href="#dsh-tree" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">项目根发现</text><text x="66" y="64" class="dsh-copy">清单标记向上最多 10 层<tspan x="66" y="84">外层能产出门禁才上移</tspan></text></g>
+  <g transform="translate(56 394)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-checklist" xlink:href="#dsh-checklist" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">检查选择</text><text x="66" y="64" class="dsh-copy">项目声明优先（一条压全部）<tspan x="66" y="84">否则按标记跑内置探测</tspan></text></g>
+  <g transform="translate(56 516)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-play" xlink:href="#dsh-play" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">手动运行</text><text x="66" y="64" class="dsh-copy">右键菜单「立即跑一次门禁」<tspan x="66" y="84">仅空闲会话，同一条路径</tspan></text></g>
+  <g transform="translate(440 150)">
+    <rect width="300" height="470" rx="18" fill="#fff" fill-opacity=".03" stroke="#a78bfa" stroke-opacity=".45" stroke-width="1.1"/><path d="M7 22V448M293 22V448" fill="none" stroke="#a78bfa" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
+    <text x="150" y="32" text-anchor="middle" font-size="14" font-weight="700" fill="#a78bfa">检查轨道</text>
+    <path d="M20 50h260" stroke="#fff" stroke-opacity=".10"/><path d="M20 95h260M20 140h260M20 185h260M20 230h260M20 275h260M20 320h260M20 365h260M20 410h260" stroke="#fff" stroke-opacity=".07"/>
+    <g><text x="30" y="77" class="dsh-t">JS / TS</text><text x="270" y="77" class="dsh-tool">oxlint · vitest · tsc</text></g>
+    <g><text x="30" y="122" class="dsh-t">Rust</text><text x="270" y="122" class="dsh-tool">cargo check · clippy</text></g>
+    <g><text x="30" y="167" class="dsh-t">Go</text><text x="270" y="167" class="dsh-tool">go vet · test</text></g>
+    <g><text x="30" y="212" class="dsh-t">Python</text><text x="270" y="212" class="dsh-tool">ruff · pytest</text></g>
+    <g><text x="30" y="257" class="dsh-t">Ruby</text><text x="270" y="257" class="dsh-tool">rubocop · rspec</text></g>
+    <g><text x="30" y="302" class="dsh-t">Java / Kotlin</text><text x="270" y="302" class="dsh-tool">mvn · gradle</text></g>
+    <g><text x="30" y="347" class="dsh-t">C / C++</text><text x="270" y="347" class="dsh-tool">cmake · ctest</text></g>
+    <g><text x="30" y="392" class="dsh-t">C#</text><text x="270" y="392" class="dsh-tool">dotnet format · test</text></g>
+    <g><text x="30" y="437" class="dsh-t">PHP</text><text x="270" y="437" class="dsh-tool">phpstan · phpunit</text></g>
+  </g>
+  <g transform="translate(784 150)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-refresh" xlink:href="#dsh-refresh" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">有界修复循环</text><text x="66" y="64" class="dsh-copy">maxInjectsPerTurn（默认 2，按会话）<tspan x="66" y="84">gateBudgetMs 每回合共享 300 秒</tspan></text></g>
+  <g transform="translate(784 272)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-package" xlink:href="#dsh-package" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">供应链扫描</text><text x="66" y="64" class="dsh-copy">默认关，按锁文件追加<tspan x="66" y="84">需联网且工具已装</tspan></text></g>
+  <g transform="translate(784 394)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-eye" xlink:href="#dsh-eye" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">诊断与证据</text><text x="66" y="64" class="dsh-copy">pass / code-failure / not-run<tspan x="66" y="84">64 KiB 尾部 + 4 KiB 头部摘录</tspan></text></g>
+  <g transform="translate(784 516)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-send" xlink:href="#dsh-send" x="26" y="24" width="20" height="20" class="dsh-icon"/><text x="66" y="39" class="dsh-h">教训 + 记忆</text><text x="66" y="64" class="dsh-copy">lessonLoop.report 上报两类<tspan x="66" y="84">记忆网关推送（可选）</tspan></text></g>
+  <g transform="translate(56 644)"><rect width="1068" height="52" rx="14" class="dsh-soft"/><rect x="12" y="12" width="3" height="28" rx="1.5" fill="url(#dsh-accent)"/><text x="28" y="31" class="dsh-copy">只有 exit 0 才算通过；超时、缺工具与沙箱拒绝一律报 not-run，绝不伪装成通过。</text></g>
+</svg>

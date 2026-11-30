@@ -1,0 +1,252 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1180" height="720"
+     viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet"
+     role="img"
+     aria-labelledby="dsh-qgr-v2-title"
+     aria-describedby="dsh-qgr-v2-desc"
+     lang="zh-CN" xml:lang="zh-CN"
+     font-family="Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', sans-serif"
+     font-size="14">
+  <title id="dsh-qgr-v2-title">DSH 插件 · 卡片之外：一个 Remote，两条出口</title>
+  <desc id="dsh-qgr-v2-desc">Remote 命名空间 qualityGate 提供 latest、state、run 三个方法，经宿主 /api 网关；空闲会话可从右键菜单立即跑一次门禁。回合内注入修复、not-run、预算不足与放弃四类文案；对外只有可选的 lesson-loop 总线与记忆网关。</desc>
+
+  <defs>
+    <linearGradient id="dsh-qgr-v2-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f0d17"/>
+      <stop offset="100%" stop-color="#0a0a12"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-qgr-v2-accent" gradientUnits="userSpaceOnUse"
+                    x1="56" y1="0" x2="194" y2="0">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-qgr-v2-top" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#60a5fa" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-qgr-v2-pill" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.10"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-qgr-v2-tile" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#6d4fd4" stop-opacity="0.24"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-qgr-v2-flow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.10"/>
+    </linearGradient>
+
+    <radialGradient id="dsh-qgr-v2-glow-a" gradientUnits="userSpaceOnUse"
+                    cx="1014.8" cy="0" r="330">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="dsh-qgr-v2-glow-b" gradientUnits="userSpaceOnUse"
+                    cx="0" cy="720" r="300">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+
+    <pattern id="dsh-qgr-v2-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M 0.5 0 V 34 M 0 0.5 H 34"
+            fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- 背景 -->
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-qgr-v2-bg)"/>
+    <rect width="1180" height="720" fill="url(#dsh-qgr-v2-glow-a)"/>
+    <rect width="1180" height="720" fill="url(#dsh-qgr-v2-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#dsh-qgr-v2-grid)"/>
+    <rect width="1180" height="3" fill="url(#dsh-qgr-v2-top)" opacity="0.9"/>
+  </g>
+
+  <!-- 页首 -->
+  <text x="56" y="47" font-size="13" font-weight="700" letter-spacing="1.1"
+        fill="url(#dsh-qgr-v2-accent)">DSH 插件 · 卡片之外</text>
+  <text x="56" y="88" font-size="34" font-weight="700"
+        fill="#f2f5fb">一个 Remote，两条出口</text>
+  <text x="56" y="122" font-size="16" fill="#94a0b6"
+        fill-opacity="0.85">卡片读结果、右键手动跑；没有 HTTP 路由，也不对外提供 MCP。</text>
+
+  <g transform="translate(896 56)">
+    <rect width="160" height="32" rx="16" fill="url(#dsh-qgr-v2-pill)"
+          stroke="#a78bfa" stroke-opacity="0.40"/>
+    <circle cx="18" cy="16" r="3.5" fill="#a78bfa"/>
+    <text x="30" y="20.5" font-size="13" font-weight="700" fill="#a78bfa">3 个 Remote 方法</text>
+  </g>
+
+  <g transform="translate(1072 46)" aria-hidden="true">
+    <rect width="52" height="52" rx="16" fill="url(#dsh-qgr-v2-tile)"
+          stroke="#a78bfa" stroke-opacity="0.28"/>
+    <g transform="translate(14 14)" fill="none" stroke="#a78bfa"
+       stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="2" width="6" height="6" rx="1"/>
+      <rect x="2" y="16" width="6" height="6" rx="1"/>
+      <rect x="16" y="16" width="6" height="6" rx="1"/>
+      <path d="M 5 16 V 13 A 1 1 0 0 1 6 12 H 18 A 1 1 0 0 1 19 13 V 16 M 12 12 V 8"/>
+    </g>
+  </g>
+
+  <!-- Remote 面 -->
+  <g transform="translate(56 148)">
+    <rect width="524" height="300" rx="20" fill="#ffffff" fill-opacity="0.045"
+          stroke="#ffffff" stroke-opacity="0.10"/>
+
+    <g transform="translate(20 18)" fill="none" stroke="#a78bfa"
+       stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="9" y="2" width="6" height="6" rx="1"/>
+      <rect x="2" y="16" width="6" height="6" rx="1"/>
+      <rect x="16" y="16" width="6" height="6" rx="1"/>
+      <path d="M 5 16 V 13 A 1 1 0 0 1 6 12 H 18 A 1 1 0 0 1 19 13 V 16 M 12 12 V 8"/>
+    </g>
+    <text x="54" y="36" font-size="19" font-weight="700" fill="#f2f5fb">qualityGate Remote</text>
+    <rect x="392" y="16" width="112" height="28" rx="14"
+          fill="#60a5fa" fill-opacity="0.10" stroke="#60a5fa" stroke-opacity="0.35"/>
+    <text x="448" y="34.5" text-anchor="middle" font-size="13"
+          font-weight="700" fill="#60a5fa">宿主 /api</text>
+
+    <g transform="translate(20 56)">
+      <rect width="484" height="60" rx="14" fill="#ffffff" fill-opacity="0.03"
+            stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="16" y="23" font-size="15.5" font-weight="700" fill="#f2f5fb"
+            font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace">latest()</text>
+      <text x="16" y="45" fill="#d6deec" fill-opacity="0.82">最近一次门禁结果；跨会话取最新一条</text>
+    </g>
+
+    <g transform="translate(20 124)">
+      <rect width="484" height="60" rx="14" fill="#ffffff" fill-opacity="0.03"
+            stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="16" y="23" font-size="15.5" font-weight="700" fill="#f2f5fb"
+            font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace">state({ sessionId })</text>
+      <text x="16" y="45" fill="#d6deec" fill-opacity="0.82">该会话的结果行；供侧栏渲染</text>
+    </g>
+
+    <g transform="translate(20 192)">
+      <rect width="484" height="60" rx="14" fill="#ffffff" fill-opacity="0.03"
+            stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="16" y="23" font-size="15.5" font-weight="700" fill="#f2f5fb"
+            font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace">run({ sessionId })</text>
+      <text x="16" y="45" fill="#d6deec" fill-opacity="0.82">空闲会话立即跑一次；忙 / 禁用 / 无门禁明确拒绝</text>
+    </g>
+
+    <path d="M 20 264 H 504" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="20" y="286" font-size="13" fill="#94a0b6" fill-opacity="0.85">命名空间 <tspan
+          font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
+          fill="#a78bfa" fill-opacity="1">qualityGate</tspan>；不是本包路由，也不是公共 API。</text>
+  </g>
+
+  <!-- 手动运行 -->
+  <g transform="translate(600 148)">
+    <rect width="524" height="300" rx="20" fill="#ffffff" fill-opacity="0.045"
+          stroke="#ffffff" stroke-opacity="0.10"/>
+
+    <path d="M 6 3 L 20 12 L 6 21 Z" transform="translate(20 18)"
+          fill="none" stroke="#a78bfa" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+    <text x="54" y="36" font-size="19" font-weight="700" fill="#f2f5fb">手动运行</text>
+    <rect x="392" y="16" width="112" height="28" rx="14"
+          fill="#a78bfa" fill-opacity="0.12" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <text x="448" y="34.5" text-anchor="middle" font-size="13"
+          font-weight="700" fill="#a78bfa">空闲会话</text>
+
+    <g fill="#a78bfa" fill-opacity="0.66" aria-hidden="true">
+      <circle cx="24" cy="69" r="2.5"/>
+      <circle cx="24" cy="99" r="2.5"/>
+      <circle cx="24" cy="129" r="2.5"/>
+      <circle cx="24" cy="159" r="2.5"/>
+    </g>
+    <g fill="#d6deec" fill-opacity="0.82">
+      <text x="36" y="74">空闲会话右键：<tspan fill="#f2f5fb" fill-opacity="1" font-weight="700">立即跑一次门禁</tspan></text>
+      <text x="36" y="104">复用回合结束的根发现、检查选择、沙箱、预算与证据路径</text>
+      <text x="36" y="134">结果回会话侧栏；诊断可画成 forge diff 行注解</text>
+      <text x="36" y="164">忙、门禁关闭、无可用检查：界面明确拒绝</text>
+    </g>
+
+    <g transform="translate(20 188)">
+      <rect width="484" height="92" rx="16" fill="#ffffff" fill-opacity="0.03"
+            stroke="#ffffff" stroke-opacity="0.07"/>
+      <text x="16" y="24" font-size="13" fill="#94a0b6" fill-opacity="0.85">同一条路径</text>
+
+      <g fill="url(#dsh-qgr-v2-flow)" stroke="#a78bfa" stroke-opacity="0.32">
+        <rect x="16" y="38" width="92" height="34" rx="17"/>
+        <rect x="136" y="38" width="92" height="34" rx="17"/>
+        <rect x="256" y="38" width="92" height="34" rx="17"/>
+        <rect x="376" y="38" width="92" height="34" rx="17"/>
+      </g>
+      <g fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-opacity="0.80"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M 114 55 H 130 M 125 50 L 130 55 L 125 60"/>
+        <path d="M 234 55 H 250 M 245 50 L 250 55 L 245 60"/>
+        <path d="M 354 55 H 370 M 365 50 L 370 55 L 365 60"/>
+      </g>
+      <g text-anchor="middle" font-size="13" fill="#d6deec" fill-opacity="0.82">
+        <text x="62" y="60"
+              font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace">cwd</text>
+        <text x="182" y="60">根发现</text>
+        <text x="302" y="60">选检查</text>
+        <text x="422" y="60">执行 / 结果</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 注入给模型 -->
+  <g transform="translate(56 464)">
+    <rect width="524" height="100" rx="18" fill="#ffffff" fill-opacity="0.03"
+          stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1.1"/>
+    <path d="M 4 17 L 10 11 L 4 5 M 12 19 H 20" transform="translate(20 14)"
+          fill="none" stroke="#a78bfa" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+    <text x="54" y="31" font-size="17" font-weight="700" fill="#f2f5fb">注入给模型</text>
+    <g fill="#d6deec" fill-opacity="0.82">
+      <text x="20" y="57">四类文案统一 [quality-gate] 开头：修复、not-run、预算不足、放弃。</text>
+      <text x="20" y="80"><tspan
+            font-family="SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
+            fill="#a78bfa" fill-opacity="1">followup</tspan>：role=user · source=plugin:quality-gate。</text>
+    </g>
+  </g>
+
+  <!-- 对外发送 -->
+  <g transform="translate(600 464)">
+    <rect width="524" height="100" rx="18" fill="#ffffff" fill-opacity="0.045"
+          stroke="#ffffff" stroke-opacity="0.10"/>
+    <path d="M 22 2 L 11 13 M 22 2 L 15 22 L 11 13 L 2 9 Z"
+          transform="translate(20 14)" fill="none" stroke="#a78bfa" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+    <text x="54" y="31" font-size="17" font-weight="700" fill="#f2f5fb">对外发送</text>
+    <g fill="#d6deec" fill-opacity="0.82">
+      <text x="20" y="57">lesson-loop 总线：gate-failure / gate-not-run；缺失不影响门禁。</text>
+      <text x="20" y="80">记忆网关：可选；只发代码类失败；5 秒超时。</text>
+    </g>
+  </g>
+
+  <!-- 底部边界 -->
+  <g transform="translate(56 580)">
+    <rect width="1068" height="80" rx="18" fill="#ffffff" fill-opacity="0.045"
+          stroke="#ffffff" stroke-opacity="0.10"/>
+    <path d="M 356 14 V 66 M 712 14 V 66"
+          fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+
+    <text x="20" y="31" font-size="15" font-weight="700" fill="#f2f5fb">无 HTTP 路由</text>
+    <text x="20" y="56" font-size="13" fill="#94a0b6" fill-opacity="0.85">只经宿主 /api 网关</text>
+
+    <text x="376" y="31" font-size="15" font-weight="700" fill="#f2f5fb">无 MCP 服务</text>
+    <text x="376" y="56" font-size="13" fill="#94a0b6" fill-opacity="0.85">不对外暴露工具</text>
+
+    <text x="732" y="31" font-size="15" font-weight="700" fill="#f2f5fb">不写文件 · 不遥测</text>
+    <text x="732" y="56" font-size="13" fill="#94a0b6" fill-opacity="0.85">唯一网络出站是显式开启的记忆网关</text>
+  </g>
+
+  <text x="590" y="688" text-anchor="middle" font-size="13" fill="#94a0b6"
+        fill-opacity="0.85">Remote 只读结果与触发手动运行，不改设置；凭据只发 HTTPS 或回环。</text>
+</svg>

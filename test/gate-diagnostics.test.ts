@@ -205,6 +205,27 @@ describe("repo-diagnostics：门禁根相对 → 仓库根相对", () => {
     }
   });
 
+  it("仓内名为 `..cache` 的子目录仍是仓内：不能按 `..` 前缀判成仓外", async () => {
+    // `startsWith("..")` 会把 `repo/..cache/a.go` 的 `..cache/a.go` 判成逃逸，
+    // forge 的 diff 于是落到绝对路径上（画不出来）。判据现在按路径组件走。
+    const temp = await mkdtemp(path.join(tmpdir(), "qg-diag-dotdot-"));
+    try {
+      const repo = path.join(temp, "repo");
+      const pkg = path.join(repo, "packages", "pkg");
+      await mkdir(path.join(repo, ".git"), { recursive: true });
+      await mkdir(pkg, { recursive: true });
+      const diagnostics = repoRelativeDiagnostics(
+        pkg,
+        ["go", "vet", "./..."],
+        "../../..cache/a.go:7:2: bad",
+        200,
+      );
+      assert.deepEqual(diagnostics, [{ path: "..cache/a.go", line: 7, message: "bad" }]);
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  });
+
   it("maven 这类直接打绝对路径的诊断原样保留，不换算成跑出仓库的 `../`", async () => {
     const temp = await mkdtemp(path.join(tmpdir(), "qg-diag-abs-"));
     try {

@@ -12,8 +12,7 @@
 //
 // 带变量的整行放 `{name}` 占位符（和卡片侧官方 Translate 的语法相同），由本文件的
 // renderTemplate 渲染：字典仍然是一张扁平的字符串表，两种语言可以各自决定变量的先后位置。
-import type { MessagesCatalog } from "@jayyuen66/dsh-plugin-shared/lib/locale";
-import { fillPlaceholders } from "@jayyuen66/dsh-plugin-shared/lib/placeholder";
+import { type MessagesCatalog, fillPlaceholders } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 本包 host 侧产出的全部给人读的文案（注入给模型的修复指令，加上门禁没跑成时的提示）。 */
 export interface QualityGateMessages {
@@ -173,7 +172,7 @@ export const MESSAGES: MessagesCatalog<QualityGateMessages> = {
 /** 渲染模板里的 {name} 占位符。
  *  与 client 侧官方 `@deepseek-ai/dsh-client-locale` 的 Translate 插值语义相同（宿主用同一条规则）。
  *
- *  实现已收进 shared 的 `@jayyuen66/dsh-plugin-shared/lib/placeholder`：占位符名按「花括号里
+ *  实现已收进 shared 的 `@jayyuen66/dsh-plugin-shared/tool`：占位符名按「花括号里
  *  任何不含花括号的内容」匹配（`{gate.command}` 这类含点的名字照样查表），只认自有属性
  *  （`{constructor}` / `{toString}` 不取原型链），**缺值保留原文** —— 漏传一个参数时原文
  *  留着的花括号一眼可见，比悄悄少一段说明更容易发现。

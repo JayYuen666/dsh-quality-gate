@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1180" height="720" viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet"
+     role="img"
+     aria-labelledby="dsh-checks-repair-title"
+     aria-describedby="dsh-checks-repair-desc"
+     lang="en" xml:lang="en"
+     font-family="Inter, 'Segoe UI', Arial, 'Liberation Sans', sans-serif">
+  <title id="dsh-checks-repair-title">DSH PLUGIN · CHECKS &amp; REPAIR — Declared first, probed second, repaired within bounds</title>
+  <desc id="dsh-checks-repair-desc">
+    The project's own check wins; everything else is conservative probing.
+    The declaration ladder starts with the check script declared in package.json scripts.check.
+    Next come pnpmScripts using safe names with pnpm run &lt;name&gt;,
+    the make check target in the Makefile, the rake check target in the Rakefile,
+    and builtin probes selected by marker files.
+    The families are JS/TS, Rust, Go, Python, Ruby, Java/Kotlin, C/C++, C#, and PHP.
+    Each family runs only when its marker files exist.
+    Lint, format, and test probes run as separate commands.
+    tsc runs only at non-workspace roots with a tsconfig.
+    Bazel runs bazel test //... when MODULE.bazel or WORKSPACE exists.
+    The repair side counts edit, write, str_replace_editor, and apply_patch.
+    An ok result counts. An abort after dispatch counts conservatively.
+    Approval rejections and pre-dispatch cancels do not count.
+    The whitelist covers the nine families and manifests and excludes .sh.
+    The ledger holds 1024 entries. The accumulator holds 500 and warns on eviction.
+    Only exit 0 passes. Timeouts, missing tools, and sandbox denials are reported as not-run.
+  </desc>
+
+  <defs>
+    <linearGradient id="dsh-checks-repair-bg"
+                    x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f0d17"/>
+      <stop offset="100%" stop-color="#0a0a12"/>
+    </linearGradient>
+
+    <radialGradient id="dsh-checks-repair-violet-glow"
+                    gradientUnits="userSpaceOnUse" cx="1015" cy="0" r="330">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity=".22"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="dsh-checks-repair-blue-glow"
+                    gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300">
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity=".14"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="dsh-checks-repair-top-rule"
+                    x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity=".5"/>
+      <stop offset="50%" stop-color="#60a5fa" stop-opacity=".5"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity=".5"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-checks-repair-accent"
+                    x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-checks-repair-tag"
+                    x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity=".16"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity=".10"/>
+    </linearGradient>
+
+    <linearGradient id="dsh-checks-repair-icon"
+                    x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a78bfa" stop-opacity=".20"/>
+      <stop offset="100%" stop-color="#6d4fd4" stop-opacity=".24"/>
+    </linearGradient>
+
+    <pattern id="dsh-checks-repair-grid"
+             width="34" height="34" patternUnits="userSpaceOnUse">
+      <path d="M0 0H34V1H1V34H0Z" fill="#ffffff" fill-opacity=".04"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-checks-repair-bg)"/>
+    <rect width="1180" height="720" fill="url(#dsh-checks-repair-violet-glow)"/>
+    <rect width="1180" height="720" fill="url(#dsh-checks-repair-blue-glow)"/>
+    <rect width="1180" height="720" fill="url(#dsh-checks-repair-grid)"/>
+    <rect width="1180" height="3" fill="url(#dsh-checks-repair-top-rule)"/>
+  </g>
+
+  <!-- Header -->
+  <text x="56" y="57" font-size="13" font-weight="700" letter-spacing="2.2"
+        fill="url(#dsh-checks-repair-accent)">DSH PLUGIN · CHECKS &amp; REPAIR</text>
+  <text x="56" y="106" font-size="34" font-weight="700" letter-spacing="-.35"
+        fill="#f2f5fb">Declared first, probed second, repaired within bounds</text>
+  <text x="56" y="136" font-size="16"
+        fill="#94a0b6">The project's own check wins; everything else is conservative probing.</text>
+
+  <g transform="translate(820 36)">
+    <rect width="240" height="32" rx="16" fill="url(#dsh-checks-repair-tag)"
+          stroke="#a78bfa" stroke-opacity=".4"/>
+    <circle cx="18" cy="16" r="3.5" fill="#a78bfa" aria-hidden="true"/>
+    <text x="30" y="21" fill="#a78bfa" font-size="13"
+          font-weight="700">declaration beats probes</text>
+  </g>
+
+  <g transform="translate(1076 28)" aria-hidden="true">
+    <rect width="48" height="48" rx="14" fill="url(#dsh-checks-repair-icon)"
+          stroke="#a78bfa" stroke-opacity=".28"/>
+    <path d="M3 17l2 2 4-4 M3 7l2 2 4-4 M13 6h8 M13 12h8 M13 18h8"
+          transform="translate(12 12)"
+          fill="none" stroke="#a78bfa" stroke-width="1.7"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Declaration ladder -->
+  <g transform="translate(56 160)">
+    <rect width="476" height="464" rx="18"
+          fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="24" y="32" fill="#a78bfa" font-size="13" font-weight="700"
+          letter-spacing="1.6">DECLARATION LADDER</text>
+
+    <g transform="translate(24 48)">
+      <rect width="428" height="64" rx="12"
+            fill="#a78bfa" fill-opacity=".075" stroke="#a78bfa" stroke-opacity=".5"/>
+      <text x="16" y="25" fill="#a78bfa" font-size="15" font-weight="700"
+            font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">check script</text>
+      <text x="16" y="47" fill="#94a0b6"
+            font-size="14">package.json scripts.check — beats every probe</text>
+    </g>
+
+    <g transform="translate(36 130)">
+      <rect width="416" height="64" rx="12"
+            fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".09"/>
+      <text x="16" y="25" fill="#a78bfa" font-size="15"
+            font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">pnpmScripts</text>
+      <text x="16" y="47" fill="#94a0b6"
+            font-size="14">safe names only → pnpm run &lt;name&gt;</text>
+    </g>
+
+    <g transform="translate(48 212)">
+      <rect width="404" height="64" rx="12"
+            fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".09"/>
+      <text x="16" y="25" fill="#a78bfa" font-size="15"
+            font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">make check</text>
+      <text x="16" y="47" fill="#94a0b6" font-size="14">Makefile target</text>
+    </g>
+
+    <g transform="translate(60 294)">
+      <rect width="392" height="64" rx="12"
+            fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".09"/>
+      <text x="16" y="25" fill="#a78bfa" font-size="15"
+            font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">rake check</text>
+      <text x="16" y="47" fill="#94a0b6" font-size="14">Rakefile target</text>
+    </g>
+
+    <g transform="translate(72 376)">
+      <rect width="380" height="64" rx="12"
+            fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".09"/>
+      <text x="16" y="25" fill="#a78bfa" font-size="15"
+            font-family="SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace">builtin probes</text>
+      <text x="16" y="47" fill="#94a0b6"
+            font-size="14">nine families + Bazel by markers</text>
+    </g>
+
+    <path d="M52 115v12 M48 123l4 4 4-4
+             M64 197v12 M60 205l4 4 4-4
+             M76 279v12 M72 287l4 4 4-4
+             M88 361v12 M84 369l4 4 4-4"
+          fill="none" stroke="#94a0b6" stroke-opacity=".75" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"/>
+  </g>
+
+  <!-- Probe families -->
+  <g transform="translate(556 160)">
+    <rect width="568" height="216" rx="18"
+          fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="24" y="32" fill="#a78bfa" font-size="13" font-weight="700"
+          letter-spacing="1.6">NINE FAMILIES + BAZEL</text>
+    <text x="24" y="61" fill="#d6deec" font-size="15"
+          font-weight="600">JS/TS · Rust · Go · Python · Ruby · Java/Kotlin · C/C++ · C# · PHP</text>
+
+    <path d="M24 77.5H544" fill="none" stroke="#ffffff" stroke-opacity=".09"
+          aria-hidden="true"/>
+
+    <g fill="#a78bfa" fill-opacity=".8" aria-hidden="true">
+      <circle cx="27" cy="95" r="2.5"/>
+      <circle cx="27" cy="123" r="2.5"/>
+      <circle cx="27" cy="151" r="2.5"/>
+      <circle cx="27" cy="179" r="2.5"/>
+    </g>
+    <g fill="#d6deec" fill-opacity=".9" font-size="15">
+      <text x="42" y="100">each family runs only when its marker files exist</text>
+      <text x="42" y="128">lint / format / test probes are separate commands</text>
+      <text x="42" y="156">tsc only at non-workspace roots with a tsconfig</text>
+      <text x="42" y="184">Bazel: bazel test //... on MODULE.bazel / WORKSPACE</text>
+    </g>
+  </g>
+
+  <!-- Repair rules -->
+  <g transform="translate(556 396)">
+    <rect width="568" height="228" rx="18"
+          fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="24" y="32" fill="#4ed17e" font-size="13" font-weight="700"
+          letter-spacing="1.6">REPAIR SIDE</text>
+
+    <g fill="#a78bfa" fill-opacity=".8" aria-hidden="true">
+      <circle cx="27" cy="58" r="2.5"/>
+      <circle cx="27" cy="86" r="2.5"/>
+      <circle cx="27" cy="114" r="2.5"/>
+      <circle cx="27" cy="142" r="2.5"/>
+    </g>
+    <g fill="#d6deec" fill-opacity=".9" font-size="15">
+      <text x="42" y="63">counted tools: edit · write · str_replace_editor · apply_patch</text>
+      <text x="42" y="91">ok counts; aborted-after-dispatch counts conservatively</text>
+      <text x="42" y="119">approval rejections and pre-dispatch cancels do not count</text>
+      <text x="42" y="147">whitelist: nine families + manifests; .sh is excluded</text>
+    </g>
+
+    <rect x="24" y="170" width="380" height="34" rx="17"
+          fill="url(#dsh-checks-repair-tag)" stroke="#f7ad31" stroke-opacity=".4"/>
+    <text x="214" y="192" text-anchor="middle" fill="#f7ad31"
+          font-size="13.5" font-weight="700">ledger 1024 entries · accumulator 500, evict warns</text>
+  </g>
+
+  <!-- Result rule -->
+  <g transform="translate(56 644)">
+    <rect width="1068" height="52" rx="14"
+          fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".09"/>
+    <rect x="16" y="12" width="3" height="28" rx="1.5"
+          fill="url(#dsh-checks-repair-accent)" aria-hidden="true"/>
+    <text x="33" y="31" fill="#d6deec" fill-opacity=".9"
+          font-size="15">Only exit 0 passes; timeout, missing tools and sandbox denials report as not-run and are never dressed up as a pass.</text>
+  </g>
+</svg>

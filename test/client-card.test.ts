@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
-import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots";
+import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-settings/client";
 import { z } from "zod";
 import { apply, inject, CARD_NUMBER_SCHEMAS, projectCardValues } from "../src/client-entry.ts";
@@ -253,7 +253,7 @@ describe("卡片取值的 zod 区间", () => {
 describe("卡片 apply 怎么接上官方 locale", () => {
   /** 一次装载记录下来的宿主调用轨迹。 */
   interface Trace {
-    /** label → effect 工厂（样式那个会读 document，用例只跑 locale 那个）。
+    /** label → effect 工厂；用例只执行 locale 那个，样式统一由宿主 renderer 管理。
      *  类型直接取官方 `Context["effect"]` 的第一个参数（cordis 的 `Effect` 联合：一个
      *  disposer 或一组 disposer），不在这里重抄签名。 */
     effects: Map<string, Parameters<Context["effect"]>[0]>;
@@ -276,7 +276,7 @@ describe("卡片 apply 怎么接上官方 locale", () => {
     desc: { name: string; key: string | undefined } | null;
     payload: Record<string, unknown> | null;
     view: unknown;
-    /** 表单被 dispose 的次数：0.1.7 的 `ConfigForm` 声明里没有 dispose，所以这里应该一直是空的。 */
+    /** 表单被 dispose 的次数：当前宿主的 `ConfigForm` 声明里没有 dispose，所以这里应该一直是空的。 */
     disposeCalls: number[];
     /** 官方 `ConfigForm.mutate`（按路径原子写入）的调用记录：这张卡只用 set/unset，应该一直是空的。 */
     mutateCalls: unknown[][];
@@ -329,7 +329,7 @@ describe("卡片 apply 怎么接上官方 locale", () => {
       },
     };
     const ctx: CardCtx = {
-      // 只登记工厂不执行：本包没有 jsdom，样式 effect 里读的 document 不存在。
+      // 只登记工厂不执行：本用例只消费 locale 字典 effect。
       // `effect` / `slots` 在 ClientCtx 里已经是官方服务的类型投影（cordis `Context["effect"]`
       // 与 `Pick<SlotRegistry, "inject" | "register">`），真实实现一改签名就会在编译期报错。
       // 两处不得不显式标注：
@@ -411,7 +411,12 @@ describe("卡片 apply 怎么接上官方 locale", () => {
       "只取本条目那张共享表单（裸条目 id），且只取一次",
     );
     assert.deepEqual(trace.slots, ["conversation.session.panel.section", "plugins.bundle.config"]);
-    // 只按 label 断言本包关心的 effect 存在，不按 effect 总数设限：新增样式或清理用的 effect 是允许的。
+    assert.equal(
+      trace.effects.has("quality-gate-card: styles"),
+      false,
+      "共享样式由宿主 renderer 管理，客户端不得再注册样式注入 effect",
+    );
+    // 只按 label 断言本包关心的 effect 存在，不按 effect 总数设限：新增清理用的 effect 是允许的。
     const localeEffect = trace.effects.get(LOCALE_EFFECT_LABEL);
     assert.ok(localeEffect !== undefined, "locale 文案的 effect 已登记");
     const teardown = localeEffect();

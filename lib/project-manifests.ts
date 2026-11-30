@@ -144,6 +144,9 @@ export const MANIFESTS = [
  *
  * 锁文件与 wrapper 脚本同样有意排除：`package-lock.json` / `Cargo.lock` / `gradlew` 的存在
  * 以对应清单为前提，单独出现只说明目录里躺着一份过期产物。
+ * 反过来，`ruff.toml` / `pytest.ini` 这类语言配置必须在表里：只有 ruff 配置、没有
+ * pyproject.toml 的 Python 工程若没有这一列的标记，向上探测就找不到项目根，gate-detect
+ * 里的 ruff 判据永远轮不到——那类工程会整片漏掉门禁。
  * `.sln`/`.csproj` 是通配名，由 host 扫目录后另行判定（project-probe 的 DOTNET_PROJECT_FILE）；
  * `tsconfig.json` 也不在这里（原因同 MANIFESTS 的注释）。
  */

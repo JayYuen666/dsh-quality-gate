@@ -1,6 +1,6 @@
 // lib/gate-diagnostics.ts —— 从各语言门禁输出里认出行列诊断。
 //
-// 只认该命令的稳定文本形状（tsc/go/ruff/rubocop/javac/Maven/dotnet/clang/PHP），
+// 只认该命令的稳定文本形状（tsc/go/cargo/ruff/rubocop/javac/Maven/dotnet/clang/PHP/eslint），
 // 认不出的行一律跳过：诊断是给 diff 注解用的，猜路径和行号会把注解画到错误的文件上。
 // 路径先按门禁根相对，host 再统一换算成仓库根相对（见 lib/repo-diagnostics.ts）。
 import { collectDiagnostics, parseTsDiagnostics } from "./gate-detect.ts";

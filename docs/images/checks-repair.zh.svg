@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720"
+     preserveAspectRatio="xMidYMid meet" overflow="hidden" xml:lang="zh-CN" role="img"
+     aria-labelledby="dsh-flow-title" aria-describedby="dsh-flow-desc"
+     font-family="Inter, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif">
+  <title id="dsh-flow-title">DSH 插件 · 检查与修复 — 声明优先，探测兜底，修复有界</title>
+  <desc id="dsh-flow-desc">项目自己的 check 说了算；其余都是保守探测。</desc>
+  <defs>
+    <linearGradient id="dsh-flow-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#0f0d17"/><stop offset="1" stop-color="#0a0a12"/></linearGradient>
+    <linearGradient id="dsh-flow-accent"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-flow-edge"><stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/><stop offset=".5" stop-color="#60a5fa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-flow-badge"><stop offset="0" stop-color="#a78bfa" stop-opacity=".16"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-flow-icon" x2="100%" y2="100%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".20"/><stop offset="1" stop-color="#6d4fd4" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-flow-violet"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-flow-blue"><stop offset="0" stop-color="#60a5fa" stop-opacity=".14"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-flow-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 .5H.5V34" fill="none" stroke="#ffffff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <rect width="1180" height="720" fill="url(#dsh-flow-bg)"/>
+  <circle cx="1015" cy="0" r="330" fill="url(#dsh-flow-violet)"/><circle cx="0" cy="720" r="300" fill="url(#dsh-flow-blue)"/>
+  <rect width="1180" height="720" fill="url(#dsh-flow-grid)"/><rect width="1180" height="3" fill="url(#dsh-flow-edge)" opacity=".9"/>
+
+  <text x="56" y="49" font-size="13" font-weight="700" fill="url(#dsh-flow-accent)">DSH 插件 · 检查与修复</text>
+  <text x="56" y="88" font-size="33" font-weight="700" fill="#f2f5fb">声明优先，探测兜底，修复有界</text>
+  <text x="56" y="120" font-size="15" fill="#94a0b6" fill-opacity=".92">项目自己的 check 说了算；其余都是保守探测。</text>
+  <rect x="928" y="44" width="128" height="32" rx="16" fill="url(#dsh-flow-badge)" stroke="#a78bfa" stroke-opacity=".40"/>
+  <circle cx="944" cy="60" r="3.5" fill="#a78bfa"/><text x="956" y="65" font-size="13.5" font-weight="700" fill="#a78bfa">声明压过探测</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" fill="url(#dsh-flow-icon)" stroke="#a78bfa" stroke-opacity=".28"/>
+  <path d="M3 17l2 2 4-4 M3 7l2 2 4-4 M13 6h8 M13 12h8 M13 18h8" transform="translate(1086 48)" fill="none" stroke="#a78bfa" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <g fill="#ffffff" fill-opacity=".045" stroke="#ffffff" stroke-opacity=".10">
+    <rect x="56" y="152" width="520" height="468" rx="18"/><rect x="604" y="152" width="520" height="220" rx="18"/><rect x="604" y="392" width="520" height="228" rx="18"/>
+  </g>
+  <text x="76" y="184" font-size="15" font-weight="700" fill="#a78bfa">声明阶梯</text>
+  <g fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".07">
+    <rect x="76" y="200" width="480" height="64" rx="12" stroke="#a78bfa" stroke-opacity=".50"/>
+    <rect x="88" y="282" width="468" height="64" rx="12"/><rect x="100" y="364" width="456" height="64" rx="12"/>
+    <rect x="112" y="446" width="444" height="64" rx="12"/><rect x="124" y="528" width="432" height="64" rx="12"/>
+  </g>
+  <path d="M108 267v12m-4 -4 4 4 4 -4 M120 349v12m-4 -4 4 4 4 -4 M132 431v12m-4 -4 4 4 4 -4 M144 513v12m-4 -4 4 4 4 -4" fill="none" stroke="#94a0b6" stroke-opacity=".67" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-size="13.5" fill="#94a0b6" fill-opacity=".92">
+    <text x="96" y="226" font-size="15" font-weight="700" fill="#a78bfa" fill-opacity="1"><tspan font-family="Consolas, 'Liberation Mono', monospace">check</tspan> 脚本</text><text x="96" y="248">package.json scripts.check —— 压过全部探测</text>
+    <text x="108" y="308" font-size="15" font-family="Consolas, 'Liberation Mono', monospace" fill="#a78bfa" fill-opacity="1">pnpmScripts</text><text x="108" y="330">仅安全名 → pnpm run &lt;name&gt;</text>
+    <text x="120" y="390" font-size="15" font-family="Consolas, 'Liberation Mono', monospace" fill="#a78bfa" fill-opacity="1">make check</text><text x="120" y="412">Makefile 目标</text>
+    <text x="132" y="472" font-size="15" font-family="Consolas, 'Liberation Mono', monospace" fill="#a78bfa" fill-opacity="1">rake check</text><text x="132" y="494">Rakefile 目标</text>
+    <text x="144" y="554" font-size="15" font-weight="700" fill="#a78bfa" fill-opacity="1">内置探测</text><text x="144" y="576">九族 + Bazel 按标记</text>
+  </g>
+
+  <text x="624" y="184" font-size="15" font-weight="700" fill="#a78bfa">九族 + Bazel</text>
+  <text x="624" y="212" font-size="14" fill="#d6deec" fill-opacity=".90">JS/TS · Rust · Go · Python · Ruby · Java/Kotlin · C/C++ · C# · PHP</text>
+  <path d="M624 226.5h480" stroke="#ffffff" stroke-opacity=".09"/>
+  <g fill="#a78bfa" fill-opacity=".8"><circle cx="628" cy="243" r="2.3"/><circle cx="628" cy="273" r="2.3"/><circle cx="628" cy="303" r="2.3"/><circle cx="628" cy="333" r="2.3"/></g>
+  <g font-size="14.5" fill="#d6deec" fill-opacity=".90">
+    <text x="642" y="248">每族只在标记文件存在时才跑</text><text x="642" y="278">lint / format / test 探测是独立命令</text>
+    <text x="642" y="308">tsc 只在非 workspace 根且有 tsconfig 时跑</text><text x="642" y="338">Bazel：MODULE.bazel / WORKSPACE → bazel test //...</text>
+  </g>
+  <text x="624" y="424" font-size="15" font-weight="700" fill="#4ed17e">修复侧</text>
+  <g fill="#a78bfa" fill-opacity=".8"><circle cx="628" cy="449" r="2.3"/><circle cx="628" cy="477" r="2.3"/><circle cx="628" cy="505" r="2.3"/><circle cx="628" cy="533" r="2.3"/></g>
+  <g font-size="14.5" fill="#d6deec" fill-opacity=".90">
+    <text x="642" y="454">计数工具：edit · write · str_replace_editor · apply_patch</text><text x="642" y="482">ok 计入；已派发后中止保守计入</text>
+    <text x="642" y="510">审批拒绝与下发前取消不计</text><text x="642" y="538">白名单：九族 + 清单文件；.sh 被排除</text>
+  </g>
+  <rect x="624" y="568" width="282" height="30" rx="15" fill="url(#dsh-flow-badge)" stroke="#f7ad31" stroke-opacity=".35"/>
+  <text x="640" y="588" font-size="13" font-weight="700" fill="#f7ad31">台账 1024 条 · 累加器 500，淘汰有告警</text>
+
+  <rect x="56" y="644" width="1068" height="52" rx="14" fill="#ffffff" fill-opacity=".03" stroke="#ffffff" stroke-opacity=".07"/>
+  <rect x="65" y="654" width="3" height="32" rx="1.5" fill="url(#dsh-flow-accent)"/>
+  <text x="82" y="675" font-size="14.5" fill="#d6deec" fill-opacity=".90">只有 exit 0 才算通过；超时、缺工具与沙箱拒绝一律报 not-run，绝不伪装成通过。</text>
+</svg>

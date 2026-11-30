@@ -92,11 +92,11 @@ export function schemaDefaults(): Record<string, unknown> {
 }
 
 /**
- * 做出宿主 packages/settings/settings/src/schema.ts:37-47 的 volatileForm() 的结果：
+ * 做出宿主 packages/settings/settings/src/schema.ts 的 volatileForm() 的结果：
  * "自己标了 volatile"或者"是 object 且子树里有可编辑字段"的字段才进表单。
  * @returns 顶层是 object 时给出表单字段名清单；单个字段可编辑时给 []；
  *  null = 这个子树里没有任何可编辑字段 → 宿主的 describe() 会整条跳过本条目
- *  （settings/src/index.ts:308-309），写入则抛 `has no volatile fields`（:386）。
+ *  （settings/src/index.ts），写入则抛 `has no volatile fields`（同文件）。
  *  （用 null 而不是 undefined 表示"没有"：本仓 lint 的 consistent-return 会把
  *  `return undefined` 记成无值返回，和同一个函数里的 `return []` 冲突。）
  */

@@ -2,7 +2,7 @@
 // editPathOf 都共用），所以这里逐条固定的是"哪些事件会记成条目、哪些不会"，不重复测 shared 的字段解析。
 import { describe, it } from "vitest";
 import { strict as assert } from "node:assert";
-import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
+import type { SessionEvent } from "@jayyuen66/dsh-plugin-shared/tool";
 import { EDIT_LEDGER_KEY, EDIT_LEDGER_MAX, editLedgerProjection } from "../lib/edit-ledger.ts";
 import type { EditLedgerState } from "../lib/edit-ledger.ts";
 

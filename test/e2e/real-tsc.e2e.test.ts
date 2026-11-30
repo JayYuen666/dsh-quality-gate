@@ -31,7 +31,9 @@ async function boot(): Promise<Rig> {
   try {
     await ctx.plugin(LocalSubprocessRuntime);
     const spillDir = path.join(dir, ".spill");
-    (ctx.subprocess as LocalSubprocessRuntime).internals = { spillDir };
+    // 结构投影而不是类实例断言：ctx.subprocess 是运行时注入的服务对象，不是 new 出来的
+    // LocalSubprocessRuntime 实例；按"本用例要写的那一个字段"声明形状，避免伪装成类实例。
+    (ctx.subprocess as unknown as { internals: { spillDir: string } }).internals = { spillDir };
     await ctx.plugin(LocalBashExecutor, { timeoutMs: 60_000, graceMs: 300 });
     return { ctx, dir };
   } catch (error) {

@@ -112,8 +112,7 @@ function noopDispose(): void {
 /**
  * 观察面替身的交付：读 fired session 上夹具挂的那份日志与 fork 切点（**只有测试侧**读
  * snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
- * （**只有测试侧**读 snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，
- * 见 host.ts 的 SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断和"交回来的不是数组"那一档
+ * SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断和"交回来的不是数组"那一档
  * 照样能走到。
  */
 function observationOfFiredSession(): {
@@ -150,8 +149,8 @@ interface MockCtx {
   /** ctx.credentials：记忆反馈的 key 解析处（undefined = 组合里没装凭据服务）。 */
   credentials: { resolve: (ref: string) => Promise<{ value: string } | undefined> } | undefined;
   reports: Report[];
-  /** effect 工厂交回的 disposer（与注册同序）。返回类型收 unknown：W4 起卸载封口
-   *  disposer 交回 **Promise**（cordis 卸载会 await 它，fiber.d.ts:36-38）。 */
+  /** effect 工厂交回的 disposer（与注册同序）。返回类型收 unknown：卸载封口
+   *  disposer 交回 **Promise**（cordis 卸载会 await 它，fiber.d.ts）。 */
   effects: (() => unknown)[];
   /** 本插件 fiber 的替身（configure 的 owner 断言用）。 */
   fiber: unknown;
@@ -245,12 +244,10 @@ function makeCtx(): MockCtx {
     },
     reflect: {
       provide: (name: string, value?: unknown): unknown => {
-        const slot = ctx as unknown as Record<string, unknown>;
         if (Object.hasOwn(ctx.provided, name)) {
           throw new Error(`service "${name}" has been registered`);
         }
         ctx.provided[name] = value;
-        void slot;
         return (): void => {
           ctx.provided[name] = undefined;
         };
@@ -1294,7 +1291,7 @@ describe("quality-gate门禁的完整性", () => {
       stopEdits(ctx, "s-disp", [fileIn(root), fileIn(secondRoot)]);
       await sleep(5);
       assert.equal(ctx.specs.length, 1, "门禁已经开跑");
-      // 卸载：disposer 交回 Promise——cordis 卸载会 await 它（installed fiber.d.ts:36-38
+      // 卸载：disposer 交回 Promise——cordis 卸载会 await 它（installed fiber.d.ts
       // "they may be async, in which case unloading awaits them"）。
       const disposer = ctx.effects.at(-1)!;
       const unload = disposer() as Promise<void>;

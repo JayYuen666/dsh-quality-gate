@@ -7,9 +7,8 @@ import type {
   RemoteResult,
   TypertCodec,
 } from "@deepseek-ai/dsh-typert-protocol";
-import { isRecord } from "@jayyuen66/dsh-plugin-shared/client";
-import { isRemoteMounter } from "@jayyuen66/dsh-plugin-shared/lib/typert-client";
-import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/lib/typert-client";
+import { isRecord, parseOrThrow, remoteMounterOf } from "@jayyuen66/dsh-plugin-shared/client";
+import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/client";
 import { z } from "zod";
 
 /** Typert Remote 命名空间。宿主半的注册键在 host.ts 的 `QUALITY_GATE_NAMESPACE`；
@@ -29,11 +28,7 @@ const STATE_CODEC: TypertCodec<{ sessionId: string }> = {
   typeSymbol: `${PACKAGE_NAME}#gate-state-request`,
   create: () => ({
     parse(value: unknown): { sessionId: string } {
-      const parsed = STATE_SCHEMA.safeParse(value);
-      if (!parsed.success) {
-        throw new TypeError(z.prettifyError(parsed.error));
-      }
-      return parsed.data;
+      return parseOrThrow(STATE_SCHEMA, value, z.prettifyError);
     },
   }),
 };
@@ -219,11 +214,6 @@ function buildReader(ctx: RemoteHost, remote: RemoteMounter): QualityGateReader 
 
 /** 造读取器；当前部署没有远程通道时 undefined（面板只显示开关）。 */
 export function createQualityGateReader(ctx: RemoteHost): QualityGateReader | undefined {
-  let remote: unknown;
-  try {
-    remote = ctx.get?.("remote", false);
-  } catch {
-    remote = undefined;
-  }
-  return isRemoteMounter(remote) ? buildReader(ctx, remote) : undefined;
+  const remote = remoteMounterOf(ctx, false);
+  return remote === undefined ? undefined : buildReader(ctx, remote);
 }

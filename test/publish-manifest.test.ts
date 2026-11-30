@@ -25,7 +25,7 @@ const pkgDir = path.join(import.meta.dirname, "..");
  *   出现在公共 tarball 里。路径段要求以字母数字开头，`<home>` 这类占位写法不命中。
  * - 内部工作项编号（`W4` / `C9` / `M8` 这种「字母+数字」）与 `xxx.md:12` 形态的笔记指针：
  *   编号所属的清单和笔记都不随包发布，读者无从对照。指向**已安装依赖**的那类
- *   `.../lib/types/index.d.ts:52` 不在禁止之列——版本钉住之后人人可查，那是证据不是干扰内容。
+ *   `.../lib/types/index.d.ts` 不在禁止之列——版本钉住之后人人可查，那是证据不是干扰内容。
  * - 上游源码仓路径（`packages/…`、`vendor/…`）：消费方拿不到那份源码目录树，等价信息在 installed
  *   产物里。
  * - 复核轮次的口吻（`审计` / `复核` / `旧实现` / `先例` / `拍板` …）：留约束本身，
@@ -310,8 +310,12 @@ describe("发布形态", () => {
     // `files`，否则"文档在仓库里、不在包里"这种状态没有任何读者能发现。
     const { shipped } = await readSurface();
     const entries = await readdir(pkgDir, { withFileTypes: true });
+    // SECURITY.md 是仓库治理文件（GitHub 从仓库根读取），刻意不随包发布——npm 也不自动
+    // 附带它，进 tarball 只会多一份冗余；哪天要随包发，写进 files 即可回到这条判据。
     const docs = entries
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .filter(
+        (entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "SECURITY.md",
+      )
       .map((entry) => entry.name)
       .toSorted();
     expect(docs.length, "至少要扫到 README").toBeGreaterThan(0);

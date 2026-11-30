@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet" overflow="hidden" role="img" aria-labelledby="dsh-title" aria-describedby="dsh-desc" xml:lang="en" font-family="Inter, system-ui, 'Segoe UI', Arial, sans-serif" font-size="13.5">
+  <title id="dsh-title">DSH PLUGIN · TURN-END GATE — Every turn's edits walk through the gate</title>
+  <desc id="dsh-desc">Successful code edits from the turn are re-checked at the project root before the turn settles. Budget: 300 s, 2 injects. Turn-end hook: agent/turn-stopping, root sessions only; reads this turn's successful edits. Root discovery: manifest markers, max 10 levels up; outer upgrade only if it yields a gate. Check selection: declared check first (one beats all); otherwise builtin gates per marker. Manual run: right-menu &quot;Run the gate now&quot;; idle sessions only, same path.
+    Check lanes: JS / TS, oxlint · vitest · tsc; Rust, cargo check · clippy; Go, go vet · test; Python, ruff · pytest; Ruby, rubocop · rspec; Java / Kotlin, mvn · gradle; C / C++, cmake · ctest; C#, dotnet format · test; PHP, phpstan · phpunit.
+    Bounded repair loop: maxInjectsPerTurn (default 2, per session); gateBudgetMs 300 s shared per turn. Security audit: off by default, added per lockfile; needs network and tools installed. Diagnostics &amp; evidence: pass / code-failure / not-run; 64 KiB tail + 4 KiB head excerpt. Lesson + memory: lessonLoop.report gate-failure / not-run; memory gateway push (optional). Only exit 0 passes; timeout, missing tools and sandbox denials report as not-run and are never dressed up as a pass.</desc>
+  <style>
+    .dsh-strong { fill: #f2f5fb; font-weight: 700; } .dsh-copy { fill: #d6deec; fill-opacity: .82; } .dsh-purple { fill: #a78bfa; font-weight: 700; }
+    .dsh-muted, .dsh-tool { fill: #94a0b6; fill-opacity: .85; } .dsh-tool { font-size: 12.5px; text-anchor: end; }
+    .dsh-soft { fill: #fff; fill-opacity: .03; stroke: #fff; stroke-opacity: .07; }
+    .dsh-icon { fill: none; stroke: #a78bfa; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <defs>
+    <linearGradient id="dsh-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#0f0d17"/><stop offset="1" stop-color="#0a0a12"/></linearGradient>
+    <radialGradient id="dsh-glow-purple" gradientUnits="userSpaceOnUse" cx="1015" cy="0" r="330"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-glow-blue" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#60a5fa" stop-opacity=".14"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 .5H34M.5 0V34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <linearGradient id="dsh-top"><stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/><stop offset=".5" stop-color="#60a5fa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-accent"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-accent-v" x2="0%" y2="100%"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-budget"><stop offset="0" stop-color="#a78bfa" stop-opacity=".16"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-icon-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".20"/><stop offset="1" stop-color="#6d4fd4" stop-opacity=".24"/></linearGradient>
+    <g id="dsh-card"><rect width="338" height="102" rx="16" fill="#fff" fill-opacity=".045" stroke="#fff" stroke-opacity=".10"/><rect x="18" y="12" width="34" height="34" rx="10" fill="url(#dsh-icon-bg)" stroke="#a78bfa" stroke-opacity=".28"/></g>
+    <rect id="dsh-lane" width="264" height="36" rx="8" class="dsh-soft"/>
+    <symbol id="dsh-gauge" viewBox="0 0 24 24"><path d="M3.34 19a10 10 0 1 1 17.32 0M12 14l4-4"/></symbol>
+    <symbol id="dsh-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="dsh-tree" viewBox="0 0 24 24"><rect x="13" y="4" width="8" height="4" rx="1"/><rect x="2" y="10" width="8" height="4" rx="1"/><rect x="13" y="16" width="8" height="4" rx="1"/><path d="M13 6h-1v12h1M12 12h-2"/></symbol>
+    <symbol id="dsh-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8m-8 6h8m-8 6h8"/></symbol>
+    <symbol id="dsh-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
+    <symbol id="dsh-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+    <symbol id="dsh-package" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+    <symbol id="dsh-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="dsh-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4zM22 2 11 13"/></symbol>
+  </defs>
+  <g aria-hidden="true"><rect width="1180" height="720" fill="url(#dsh-bg)"/><rect width="1180" height="720" fill="url(#dsh-glow-purple)"/><rect width="1180" height="720" fill="url(#dsh-glow-blue)"/><rect width="1180" height="720" fill="url(#dsh-grid)"/><rect width="1180" height="3" fill="url(#dsh-top)" opacity=".9"/></g>
+  <text x="56" y="48" font-size="12.5" font-weight="700" fill="url(#dsh-accent)">DSH PLUGIN · TURN-END GATE</text>
+  <text x="56" y="87" font-size="32" class="dsh-strong">Every turn's edits walk through the gate</text>
+  <text x="56" y="119" font-size="15" class="dsh-muted">Successful code edits from the turn are re-checked at the project root before the turn settles.</text>
+  <g transform="translate(850 54)"><rect y="7" width="214" height="34" rx="17" fill="url(#dsh-budget)" stroke="#a78bfa" stroke-opacity=".4"/><circle cx="18" cy="24" r="3.5" fill="#a78bfa"/><text x="32" y="29" font-size="13" class="dsh-purple">budget 300 s · 2 injects</text>
+    <g aria-hidden="true"><rect x="226" width="48" height="48" rx="14" fill="url(#dsh-icon-bg)" stroke="#a78bfa" stroke-opacity=".28"/><use href="#dsh-gauge" xlink:href="#dsh-gauge" x="238" y="12" width="24" height="24" class="dsh-icon"/></g></g>
+  <g aria-hidden="true" fill="none" stroke="#94a0b6" stroke-linecap="round" stroke-linejoin="round"><path d="M400 203H406Q412 203 412 209V551Q412 557 406 557H400M780 203H774Q768 203 768 209V551Q768 557 774 557H780" stroke-opacity=".26" stroke-width="1.25"/><path d="M412 380H431M425 376l6 4-6 4M749 380H768M762 376l6 4-6 4" stroke-opacity=".55" stroke-width="1.5"/></g>
+  <g transform="translate(56 152)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-clock" xlink:href="#dsh-clock" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Turn-end hook</text><text x="18" y="64" class="dsh-copy">agent/turn-stopping, root sessions only<tspan x="18" dy="20">reads this turn's successful edits</tspan></text></g>
+  <g transform="translate(56 270)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-tree" xlink:href="#dsh-tree" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Root discovery</text><text x="18" y="64" class="dsh-copy">manifest markers, max 10 levels up<tspan x="18" dy="20">outer upgrade only if it yields a gate</tspan></text></g>
+  <g transform="translate(56 388)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-checks" xlink:href="#dsh-checks" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Check selection</text><text x="18" y="64" class="dsh-copy">declared check first (one beats all)<tspan x="18" dy="20">otherwise builtin gates per marker</tspan></text></g>
+  <g transform="translate(56 506)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-play" xlink:href="#dsh-play" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Manual run</text><text x="18" y="64" class="dsh-copy">right-menu &quot;Run the gate now&quot;<tspan x="18" dy="20">idle sessions only, same path</tspan></text></g>
+  <g transform="translate(438 152)">
+    <rect width="304" height="456" rx="16" fill="#fff" fill-opacity=".03" stroke="#a78bfa" stroke-opacity=".45" stroke-width="1.1"/><path d="M8 16V440M296 16V440" fill="none" stroke="#a78bfa" stroke-opacity=".25" stroke-width="1.5" stroke-linecap="round"/><path d="M20 44H284" fill="none" stroke="#a78bfa" stroke-opacity=".22"/>
+    <text x="152" y="31" font-size="12.5" text-anchor="middle" class="dsh-purple">CHECK LANES</text>
+    <g transform="translate(20 60)" font-size="13">
+      <g><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">JS / TS</text><text x="250" y="23" class="dsh-tool">oxlint · vitest · tsc</text></g>
+      <g transform="translate(0 43)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">Rust</text><text x="250" y="23" class="dsh-tool">cargo check · clippy</text></g>
+      <g transform="translate(0 86)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">Go</text><text x="250" y="23" class="dsh-tool">go vet · test</text></g>
+      <g transform="translate(0 129)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">Python</text><text x="250" y="23" class="dsh-tool">ruff · pytest</text></g>
+      <g transform="translate(0 172)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">Ruby</text><text x="250" y="23" class="dsh-tool">rubocop · rspec</text></g>
+      <g transform="translate(0 215)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">Java / Kotlin</text><text x="250" y="23" class="dsh-tool">mvn · gradle</text></g>
+      <g transform="translate(0 258)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">C / C++</text><text x="250" y="23" class="dsh-tool">cmake · ctest</text></g>
+      <g transform="translate(0 301)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">C#</text><text x="250" y="23" class="dsh-tool">dotnet format · test</text></g>
+      <g transform="translate(0 344)"><use href="#dsh-lane" xlink:href="#dsh-lane"/><text x="14" y="23" class="dsh-strong">PHP</text><text x="250" y="23" class="dsh-tool">phpstan · phpunit</text></g>
+    </g>
+  </g>
+  <g transform="translate(786 152)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-refresh" xlink:href="#dsh-refresh" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Bounded repair loop</text><text x="18" y="64" class="dsh-copy">maxInjectsPerTurn (default 2, per session)<tspan x="18" dy="20">gateBudgetMs 300 s shared per turn</tspan></text></g>
+  <g transform="translate(786 270)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-package" xlink:href="#dsh-package" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Security audit</text><text x="18" y="64" class="dsh-copy">off by default, added per lockfile<tspan x="18" dy="20">needs network + tools installed</tspan></text></g>
+  <g transform="translate(786 388)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-eye" xlink:href="#dsh-eye" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Diagnostics &amp; evidence</text><text x="18" y="64" class="dsh-copy">pass / code-failure / not-run<tspan x="18" dy="20">64 KiB tail + 4 KiB head excerpt</tspan></text></g>
+  <g transform="translate(786 506)"><use href="#dsh-card" xlink:href="#dsh-card"/><use href="#dsh-send" xlink:href="#dsh-send" x="26" y="20" width="18" height="18" class="dsh-icon"/><text x="64" y="34" font-size="16" class="dsh-strong">Lesson + memory</text><text x="18" y="64" class="dsh-copy">lessonLoop.report gate-failure / not-run<tspan x="18" dy="20">memory gateway push (optional)</tspan></text></g>
+  <g transform="translate(56 632)"><rect width="1068" height="56" rx="14" class="dsh-soft"/><rect x="16" y="12" width="4" height="32" rx="2" fill="url(#dsh-accent-v)"/><text x="32" y="33" font-size="14" class="dsh-copy">Only exit 0 passes; timeout, missing tools and sandbox denials report as not-run and are never dressed up as a pass.</text></g>
+</svg>

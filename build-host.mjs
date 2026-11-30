@@ -3,16 +3,19 @@
 /// <reference types="node" />
 // 构建 host.js：rolldown 把 host.ts 及其 `./lib/*` 依赖打成单文件 ESM，落在**包根**
 // （与源码同目录，故 `import.meta.dirname` 的语义与源码态完全一致）。
-// 编排（输出校验、region 路径规范化、moduleIds 的结构检查）统一实现在
+// 编排（输出校验、moduleIds 的结构检查）统一实现在
 // @jayyuen66/dsh-plugin-shared/lib/build-host，改一处就全部改到；本文件只声明本仓的入口、产物、
 // 生成头，加一项本仓自己的选择：optionalDependencies 刻意不外部化——可选依赖的意思是"可能
-// 没装」，外部化会在产物里留一条解析不了的裸说明符，宿主载入时是整个插件
-// 整个插件 MODULE_NOT_FOUND；打包进产物则是"缺包时功能照旧"。（这跟兄弟仓"外部化、由运行期
+// 没装」，外部化会在产物里留一条解析不了的裸说明符，宿主载入时整个插件
+// MODULE_NOT_FOUND；打包进产物则是"缺包时功能照旧"。（这跟兄弟仓"外部化、由运行期
 // require 决定"的做法相反，两边都有实测依据，所以做成显式开关，而不是统一成一个值。）
 // 不产 .d.ts：插件包对外没有 TS API——dsh 按包名载入运行，没有人 import 它。
 import path from "node:path";
 import { rolldown } from "rolldown";
+import transformImports from "@rolldown/plugin-transform-imports";
+import { parseAst } from "rolldown/parseAst";
 import { buildHostEntries } from "@jayyuen66/dsh-plugin-shared/lib/build-host";
+import { toolImportTransform } from "@jayyuen66/dsh-plugin-shared/lib/build-tool-imports";
 import { invokedDirectly, writeArtifact } from "@jayyuen66/dsh-plugin-shared/lib/build-artifacts";
 
 export { singleEntryChunk } from "@jayyuen66/dsh-plugin-shared/lib/build-artifacts";
@@ -26,6 +29,14 @@ export async function buildHost() {
   const artifacts = await buildHostEntries({
     root,
     rolldown,
+    // 宿主产物开 mangle，但把 Remote 方法的形参名留在原名上：Typert 在没有 strict 定义时
+    // 按 `Function.prototype.toString` 读形参名当 wire 名，名字被压就每次调用都
+    // `gateway/arguments-invalid`，而构建与其余门禁全绿。`test/build-host.test.ts` 钉住这条。
+    minify: { compress: true, mangle: { reserved: ["request", "_request"] } },
+    // `/tool` 不内联：shared helper 先收窄 type-only，再由官方 transform 拆成
+    // internal/tool/<module> 的具名外部导入；各插件不再各自打包 shared，
+    // 同一版本时 Node 只加载一次。
+    plugins: [...toolImportTransform({ transformImports, parseAst })],
     externalizeOptional: false,
     entries: [
       {

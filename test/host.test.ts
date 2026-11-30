@@ -2175,11 +2175,11 @@ describe("quality-gate: memoryFeedback 反馈", () => {
   });
 });
 
-// ══ 0.1.7 隐式注册验收：schema 默认 = 旧 base、volatileForm = 可编辑字段集 ══
+// ══ 隐式注册验收：schema 默认 = 旧 base、volatileForm = 可编辑字段集 ══
 //
-// 为什么单独要这一条：0.1.7 的命名空间与可编辑字段都是**从 schema 反推**的，漏写一个
+// 为什么单独要这一条：宿主当前的命名空间与可编辑字段都是**从 schema 反推**的，漏写一个
 // `.volatile()` 不会报错，只会让那一项从设置卡上**静默消失**（宿主的 describe() 只投影
-// volatileForm 的结果）；全漏则整条被跳过（settings/index.ts:308-309）、写入抛
+// volatileForm 的结果）；全漏则整条被跳过（settings/index.ts）、写入抛
 // `has no volatile fields`。这类退化的单元测试全部通过，只有按宿主的同一条判据回头看
 // schema 才拦得住。
 describe("quality-gate 0.1.7 隐式注册验收", () => {
@@ -3984,5 +3984,3 @@ describe("右键立即跑门禁", () => {
     assert.equal(runtime.inFlightGates.size, 0, "批次结束后不能留在 inFlightGates 里");
   });
 });
-
-/** 读面只用 rt 的这几位；替身按真实字段填齐，run 走完整批次。 */

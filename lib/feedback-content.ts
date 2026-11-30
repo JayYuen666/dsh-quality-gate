@@ -31,7 +31,6 @@ function oneLine(text: unknown): string {
  *  三处插值都要过这一步：`failure` 来自被检查仓库的自由文本，`command` 来自配置里的自定义命令，
  *  `root` 可以是任何路径——任何一处带换行或制表符，这条记忆正文就会被 auto-recall 拆成多段。
  *  不截断：截尾会吃掉多根错误里的中间根因；记忆网关的入库限额由网关侧把关，这里送全文。
- *  网关那边控制，这里送完整文本。
  *  正文语言跟随官方 locale 偏好（messages 由调用方按回合取出后传进来）——这段文本会被
  *  auto-recall 注入后续会话的上下文，是给模型读的，不是日志。 */
 export function buildFeedbackText(

@@ -5,6 +5,7 @@
 // lib/gate-diagnostics.ts 解析。
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { isPathInside } from "@jayyuen66/dsh-plugin-shared/tool";
 import { diagnosticsFor } from "./gate-diagnostics.ts";
 import type { TsDiagnostic } from "./gate-detect.ts";
 
@@ -38,7 +39,9 @@ export function repoRelativeDiagnostics(
       ? diagnostic.path
       : path.resolve(root, diagnostic.path);
     const relative = path.relative(repoRoot, absolute);
-    const insideRepo = relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+    // 判据本体在 shared `lib/path-scope`：`..cache` 这类名字是仓内子项，不是上跳；
+    // `startsWith("..")` 会把它误判成仓外，forge 的 diff 就落到不存在的绝对路径上。
+    const insideRepo = relative !== "" && isPathInside(repoRoot, absolute, path);
     return {
       path: insideRepo ? relative.split(path.sep).join("/") : diagnostic.path,
       line: diagnostic.line,

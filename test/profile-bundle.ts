@@ -2,15 +2,15 @@
 //
 // 背景：`plugins.bundle.config` 是**按 bundle 包名**
 // keyed 的槽位，宿主分发时拿注册项的 key 与这个 bundle 的包名做精确相等比较：
-//   installed dsh-client-ui-plugin-manager/lib/client.js:2907
+//   installed dsh-client-ui-plugin-manager/lib/client.js
 //     renderSlot("plugins.bundle.config", { view: "page" }, { entryKey: pkg.name })
-//   installed dsh-client-ui-renderer/lib/client.js:1179
+//   installed dsh-client-ui-renderer/lib/client.js
 //     host.entriesOfSlot(slotKey).find((e) => e.options.key === opts?.entryKey)
-//   同一个插件页 :3979 上"这个 bundle 有没有配置卡"那一位 = ledger.bundles.has(openPkg.name)，
-//   而 ledger.bundles 就是上面那批注册 key 的集合（:62 `keysOf("plugins.bundle.config")`）
-//   installed dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts:112-116
+//   同一个插件页上"这个 bundle 有没有配置卡"那一位 = ledger.bundles.has(openPkg.name)，
+//   而 ledger.bundles 就是上面那批注册 key 的集合（`keysOf("plugins.bundle.config")`）
+//   installed dsh-client-ui-plugin-manager/lib/types/client/slot-contract.d.ts
 //     —— "keyed by the bundle's package name"，key 必填
-//   官方插件里同样的写法见 installed dsh-experimental-client-ui-voice-input/lib/client.js:5659-5661
+//   官方插件里同样的写法见 installed dsh-experimental-client-ui-voice-input/lib/client.js
 //     —— key 写的就是 bundle 的包名
 // key 写成 loader 的裸条目 id（cordis.patch.yml 的 `- id:`）时，宿主拿包名找不到这个
 // 键，`configured` 也是 false → 插件页上永远不出卡（这个文件存在的理由）。
@@ -19,8 +19,8 @@
 //   - 槽位的 key = bundle 包名，来源是本包自己的 package.json（宿主分发 entryKey 用的就是
 //     被安装的那个 bundle 的包名，和装法无关）；profile 只在这台开发机上存在，装着就顺手加一道
 //     "清单里确实有这一条"的本机核对；
-//   - configForms.get(entryId) 的入参（= 0.1.7 隐式 settings 命名空间）= 裸条目 id，
-//     来源是本包的 cordis.patch.yml（installed dsh-client-ui-settings/lib/client.js:1294-1298
+//   - configForms.get(entryId) 的入参（= 当前宿主的隐式 settings 命名空间）= 裸条目 id，
+//     来源是本包的 cordis.patch.yml（installed dsh-client-ui-settings/lib/client.js
 //     把 entryId 原样当命名空间用）。
 // 所以这里**不写任何包名或条目 id 的字面量**：在测试里复制一份常量，正是当初这个问题没被发现的原因。
 
@@ -57,10 +57,21 @@ function ownPackageName(): string {
   return own;
 }
 
-/** 本包所在的 npm scope（形如 `@scope/`）；包名没有 scope 时返回空串。 */
-function ownPackageScope(name: string): string {
-  const slash = name.indexOf("/");
-  return name.startsWith("@") && slash > 1 ? name.slice(0, slash + 1) : "";
+/** 本包是否真的装在这个 profile 里：依赖段有它，或 bundle 清单已经列出它。
+ *  只按 `@jayyuen66/` 家族判断会把「装了兄弟插件」误当成「本包已装」，于是没装本包的
+ *  开发机会在无关仓里报「不在 profile 的 bundles 里」；那是环境状态，不是产物漂移。 */
+function isInstalledInProfile(
+  manifest: Record<string, unknown>,
+  bundles: readonly string[],
+): boolean {
+  const name = ownPackageName();
+  if (bundles.includes(name)) {
+    return true;
+  }
+  return ["dependencies", "devDependencies", "optionalDependencies"].some((field) => {
+    const section = manifest[field];
+    return isRecord(section) && Object.hasOwn(section, name);
+  });
 }
 
 /** 去掉一个 YAML 标量的引号与行尾注释（只覆盖本文件用到的裸标量/单双引号形态）。 */
@@ -81,8 +92,8 @@ interface InsertedEntry {
 }
 
 /**
- * cordis.patch.yml 里 `insert:` 列表的条目（本仓的 patch 只有这一种写法：本包那一条有 id 和 name，
- * 供应卡片组件的 shared 那一条只有 name）。
+ * cordis.patch.yml 里 `insert:` 列表的条目（本仓的 patch 有两条，都带 id 与 name：
+ * 本包那一条的 id 是裸条目 id，供应卡片组件的 shared 那条是固定 id `dsh-plugin-shared`）。
  *
  * 按 YAML 缩进分段，而不是取"全文第一条 - id:"：一个文件可以有多条 insert 条目（本族其他包
  * 各自复制一份时就是这样），取第一条会把别人的 id 当成本包的，而"两个标识必须不同值"那项核对
@@ -139,7 +150,8 @@ function profileBundleListOrNull(): string[] | null {
     );
     return null;
   }
-  const dshSection = readJson(file)["dsh"];
+  const manifest = readJson(file);
+  const dshSection = manifest["dsh"];
   const profileSection = isRecord(dshSection) ? dshSection["profile"] : {};
   const listed = isRecord(profileSection) ? profileSection["bundles"] : [];
   assert.ok(Array.isArray(listed), `${file} 的 dsh.profile.bundles 不是数组`);
@@ -152,15 +164,9 @@ function profileBundleListOrNull(): string[] | null {
     items.length,
     `${file} 的 dsh.profile.bundles 里有非字符串条目：清单形状已坏，不许静默过滤`,
   );
-  // 同名的 profile 未必属于这个工作区：`--from-default-profile web` 也会造出一个只装官方基础的
-  // web profile。清单里一个本家族的包都没有时按"没装 profile"处理——本机核对只建立在真的装着
-  // 本家族插件的 profile 上，把陌生 profile 报成"本包不在清单里"是把环境状态当成了代码漂移。
-  // scope 从本包自己的包名推出来，不写 `@jayyuen66/` 字面量：这个文件是每个包一份副本，
-  // 复制一份常量就意味着换了 scope 之后这道核对还在按旧 scope 判断，而它是"本家族有没有装"的唯一依据。
-  const scope = ownPackageScope(ownPackageName());
-  const belongsToFamily =
-    scope === "" ? bundles.length > 0 : bundles.some((item) => item.startsWith(scope));
-  if (!belongsToFamily) {
+  // 本包没装在这个 profile 里时，本机核对没有对象：装了兄弟插件不等于本包已装。
+  // 真装了（依赖段有它）却没有 bundle 行，仍由 profileBundleName 当场判红。
+  if (!isInstalledInProfile(manifest, bundles)) {
     return null;
   }
   return bundles;

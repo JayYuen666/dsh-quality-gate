@@ -37,8 +37,8 @@ function noopDispose(): void {
 
 /**
  * 观察面替身的交付：读 fired session 上夹具挂的那份日志与 fork 切点（**只有测试侧**读
- * （**只有测试侧**读 snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，
- * 见 host.ts 的 SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断
+ * snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
+ * SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断
  * 和"交回来的不是数组"那一档分支照样能走到。
  */
 function observationOfFiredSession(): {

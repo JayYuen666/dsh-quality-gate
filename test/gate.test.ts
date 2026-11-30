@@ -198,7 +198,7 @@ describe("gate-detect：自动探测项目该跑哪条门禁命令", () => {
     assert.deepEqual(detectGate(roots), [{ root: "/w/dup", command: ["tsc", "--noEmit"] }]);
   });
 
-  it("只有 ruff.toml（没有 pyproject）→ 同样给出 ruff 这条门禁（host 的 MANIFESTS 已登记这个根标记）", () => {
+  it("只有 ruff.toml（没有 pyproject）→ 同样给出 ruff 这条门禁（ruff.toml 在 ROOT_MARKERS 里，只认它的工程找得到项目根）", () => {
     const roots: ProjectRoot[] = [{ root: "/w/py2", files: ["ruff.toml", "a.py"] }];
     assert.deepEqual(detectGate(roots), [{ root: "/w/py2", command: ["ruff", "check", "."] }]);
   });
@@ -251,7 +251,7 @@ describe("gate-detect：自动探测项目该跑哪条门禁命令", () => {
     assert.deepEqual(detectGate(roots), []);
   });
 
-  it("探测优先级：workspace > rust > python > tsc（同根并存时取最上层）", () => {
+  it("项目声明优先：workspace 根声明了 check 时，探测出的第一条（也是唯一一条）门禁是 pnpm check", () => {
     const roots: ProjectRoot[] = [
       {
         root: "/w/mix",

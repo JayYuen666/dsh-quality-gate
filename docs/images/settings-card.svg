@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" preserveAspectRatio="xMidYMid meet"
+     role="img" aria-labelledby="dsh-sc-title" aria-describedby="dsh-sc-desc" xml:lang="en"
+     font-family="Inter, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="13" fill="#f2f5fb">
+  <title id="dsh-sc-title" xml:lang="zh-CN">DSH PLUGIN · SETTINGS CARD：八个字段与两处部署</title>
+  <desc id="dsh-sc-desc" xml:lang="zh-CN">设置卡分门禁与记忆两节：门禁五项为 enabled、maxInjectsPerTurn、gateBudgetMs、pnpmScripts、securityAudit，记忆三项为 memoryFeedback、memoryGatewayUrl、memoryGatewayKeyRef。卡外的 maxRootDepth 与 gateStdoutMaxBytes 写在注册行 config，改值需重启。</desc>
+  <defs>
+    <linearGradient id="dsh-sc-bg" x2="100%" y2="100%"><stop offset="0" stop-color="#0f0d17"/><stop offset="1" stop-color="#0a0a12"/></linearGradient>
+    <linearGradient id="dsh-sc-accent"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="dsh-sc-top"><stop offset="0" stop-color="#a78bfa" stop-opacity=".55"/><stop offset=".5" stop-color="#60a5fa" stop-opacity=".55"/><stop offset="1" stop-color="#a78bfa" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="dsh-sc-summary"><stop offset="0" stop-color="#a78bfa" stop-opacity=".16"/><stop offset="1" stop-color="#60a5fa" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="dsh-sc-tile" x2="100%" y2="100%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".20"/><stop offset="1" stop-color="#6d4fd4" stop-opacity=".24"/></linearGradient>
+    <radialGradient id="dsh-sc-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop offset="0" stop-color="#a78bfa" stop-opacity=".22"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dsh-sc-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop offset="0" stop-color="#60a5fa" stop-opacity=".14"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+    <pattern id="dsh-sc-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 .5H.5V34" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="1"/></pattern>
+  </defs>
+  <style type="text/css">
+    .dsh-sc-panel { fill:#fff; fill-opacity:.045; stroke:#fff; stroke-opacity:.10; }
+    .dsh-sc-outline { fill:#fff; fill-opacity:.03; stroke:#a78bfa; stroke-opacity:.45; stroke-width:1.1; }
+    .dsh-sc-note { fill:#d6deec; fill-opacity:.82; } .dsh-sc-muted { fill:#94a0b6; fill-opacity:.85; }
+    .dsh-sc-chip { fill:#a78bfa; fill-opacity:.12; stroke:#a78bfa; stroke-opacity:.35; }
+    .dsh-sc-chip-blue { fill:#60a5fa; fill-opacity:.10; stroke:#60a5fa; stroke-opacity:.35; }
+    .dsh-sc-badge { font-size:12px; font-weight:700; text-anchor:middle; }
+    .dsh-sc-key { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace; font-weight:700; }
+    .dsh-sc-divider { fill:none; stroke:#fff; stroke-opacity:.08; }
+    .dsh-sc-icon { fill:none; stroke:#a78bfa; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#dsh-sc-bg)"/><rect width="1180" height="720" fill="url(#dsh-sc-glow-a)"/><rect width="1180" height="720" fill="url(#dsh-sc-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#dsh-sc-grid)"/><rect width="1180" height="3" fill="url(#dsh-sc-top)" fill-opacity=".9"/>
+  </g>
+  <text x="56" y="48" font-size="13" font-weight="700" fill="url(#dsh-sc-accent)">DSH PLUGIN · SETTINGS CARD</text>
+  <text x="56" y="86" font-size="31" font-weight="700">Eight fields, two deployment values</text>
+  <text x="56" y="120" font-size="15" class="dsh-sc-muted">Five gate controls and three memory controls; two deployment values stay off the card.</text>
+  <rect x="884" y="45" width="176" height="30" rx="15" fill="url(#dsh-sc-summary)" stroke="#a78bfa" stroke-opacity=".4"/>
+  <circle cx="900" cy="60" r="3.5" fill="#a78bfa"/><text x="912" y="64" font-size="12.5" font-weight="700" fill="#a78bfa">8 controls + 2 deploy</text>
+  <rect x="1072" y="34" width="52" height="52" rx="16" fill="url(#dsh-sc-tile)" stroke="#a78bfa" stroke-opacity=".28"/>
+  <path class="dsh-sc-icon" transform="translate(1086 48)" d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>
+  <g transform="translate(56 148)">
+    <rect width="524" height="408" rx="20" class="dsh-sc-panel"/><path d="M24 46H500M24 116H500M24 186H500M24 256H500M24 326H500" class="dsh-sc-divider"/>
+    <path transform="translate(24 14)" class="dsh-sc-icon" d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+    <text x="58" y="32" font-size="18" font-weight="700">Gate</text><rect x="384" y="13" width="116" height="26" rx="13" class="dsh-sc-chip"/><text x="442" y="30" class="dsh-sc-badge" fill="#a78bfa">5 controls</text>
+    <text x="24" y="75" class="dsh-sc-key" font-size="15">enabled</text><rect x="404" y="59" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="75" class="dsh-sc-badge" fill="#a78bfa">on</text>
+    <text x="24" y="96" class="dsh-sc-note">Off stops turn-end checks; a manual run also refuses to start</text>
+    <text x="24" y="145" class="dsh-sc-key" font-size="15">maxInjectsPerTurn</text><rect x="404" y="129" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="145" class="dsh-sc-badge" fill="#a78bfa">2</text>
+    <text x="24" y="166" class="dsh-sc-note">1–5; per session across turns; resets when all gates pass</text>
+    <text x="24" y="215" class="dsh-sc-key" font-size="15">gateBudgetMs</text><rect x="404" y="199" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="215" class="dsh-sc-badge" fill="#a78bfa">300 s</text>
+    <text x="24" y="236" class="dsh-sc-note">10–600 s; shared by all gates; under 5 s left becomes not-run</text>
+    <text x="24" y="285" class="dsh-sc-key" font-size="15">pnpmScripts</text><rect x="404" y="269" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="285" class="dsh-sc-badge" fill="#a78bfa">empty</text>
+    <text x="24" y="306" class="dsh-sc-note">Comma or space separated; only safe, existing script names</text>
+    <text x="24" y="355" class="dsh-sc-key" font-size="15">securityAudit</text><rect x="404" y="339" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="355" class="dsh-sc-badge" fill="#a78bfa">off</text>
+    <text x="24" y="376" class="dsh-sc-note">Only with a lockfile beside its manifest; needs network and tools</text>
+  </g>
+  <g transform="translate(600 148)">
+    <rect width="524" height="268" rx="20" class="dsh-sc-panel"/><path d="M24 46H500M24 116H500M24 186H500" class="dsh-sc-divider"/>
+    <g transform="translate(24 14)" class="dsh-sc-icon"><path d="M15.5 7.5l3 3L22 7l-3 -3M11.5 12.5l4 -4"/><circle cx="8" cy="16" r="5"/></g>
+    <text x="58" y="32" font-size="18" font-weight="700">Memory</text><rect x="384" y="13" width="116" height="26" rx="13" class="dsh-sc-chip-blue"/><text x="442" y="30" class="dsh-sc-badge" fill="#60a5fa">3 controls</text>
+    <text x="24" y="75" class="dsh-sc-key" font-size="15">memoryFeedback</text><rect x="404" y="59" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="75" class="dsh-sc-badge" fill="#a78bfa">off</text>
+    <text x="24" y="96" class="dsh-sc-note">Code failures only; not-run never written; lesson bus unaffected</text>
+    <text x="24" y="145" class="dsh-sc-key" font-size="15">memoryGatewayUrl</text><rect x="404" y="129" width="96" height="24" rx="12" class="dsh-sc-chip"/><text x="452" y="145" class="dsh-sc-badge" fill="#a78bfa">empty</text>
+    <text x="24" y="166" class="dsh-sc-note">Non-loopback must be https; userinfo is always refused</text>
+    <text x="24" y="215" class="dsh-sc-key" font-size="15">memoryGatewayKeyRef</text><rect x="336" y="199" width="164" height="24" rx="12" class="dsh-sc-chip"/><text x="418" y="215" class="dsh-sc-badge dsh-sc-key" fill="#a78bfa">TDAI_GATEWAY_KEY</text>
+    <text x="24" y="236" class="dsh-sc-note">Reference name only; the value lives in the host credential service</text>
+  </g>
+  <g transform="translate(600 432)">
+    <rect width="524" height="124" rx="20" class="dsh-sc-outline"/><text x="24" y="27" font-size="17" font-weight="700">Reads and saves</text>
+    <text x="24" y="49" class="dsh-sc-note">Card values are read again next turn; usually no restart</text>
+    <text x="24" y="68" class="dsh-sc-note">Registration config is the default only when the card has no value</text>
+    <text x="24" y="87" class="dsh-sc-note">Precedence: card value &gt; config &gt; schema default</text>
+    <text x="24" y="106" class="dsh-sc-note">Key values stay out of settings; the ref must be a POSIX name</text>
+  </g>
+  <g transform="translate(56 572)">
+    <rect width="1068" height="84" rx="18" class="dsh-sc-panel"/><path d="M356 14V70M712 14V70" class="dsh-sc-divider"/>
+    <text x="24" y="32" font-size="14" class="dsh-sc-key">maxRootDepth</text><text x="332" y="32" text-anchor="end" font-size="14" font-weight="700" fill="#a78bfa">10</text>
+    <text x="24" y="57" class="dsh-sc-muted">Levels searched upward for a project root</text>
+    <text x="380" y="32" font-size="14" class="dsh-sc-key">gateStdoutMaxBytes</text><text x="688" y="32" text-anchor="end" font-size="14" font-weight="700" fill="#a78bfa">65536</text>
+    <text x="380" y="57" class="dsh-sc-muted">Capture cap for one piece of evidence (bytes)</text>
+    <text x="736" y="32" font-size="14" font-weight="700">Where</text><text x="1044" y="32" text-anchor="end" font-size="12.5" font-weight="700" fill="#60a5fa">registration config</text>
+    <text x="736" y="57" class="dsh-sc-muted">Restart after a change; no card row</text>
+  </g>
+  <text x="590" y="688" text-anchor="middle" font-size="12.5" class="dsh-sc-muted">All eight settings are on the card; the two deployment values live only in the registration config.</text>
+</svg>

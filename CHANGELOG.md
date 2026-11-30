@@ -5,6 +5,12 @@
 版本标题不写发布日期（各版发布时间以 npm registry 为准，`npm view <包名> time` 取得到），并按需
 增设标准六类之外的小节（如 `Tests`、`Not changed, deliberately`）。
 
+## 0.1.15
+
+shared 经 catalog 抬到 `^0.3.1`（两份 README 的下限同步）：运行期入口收敛为 `./tool` / `./client`，本仓导入全部迁移，host 构建经 `toolImportTransform` 拆分 `/tool`；client 仍按 `dsh.client.external` 外置 `/client`。设置卡草稿层改用 `useCardDraft`，数字边界改用 `numberBoundsOf`；Remote 读取器接入 `parseOrThrow` / `remoteMounterOf`；本地副本删除，`deriveProjectKey` 等改从 `./tool` 取。devDependencies 补 `dsh-fs-patch`、`dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。门禁矩阵、探测与注入行为不变。
+
+- 发布面不再随包发 `types/` 声明；`exports["."]` 回到纯运行期映射。
+
 ## 0.1.14
 
 会话侧栏开始显示真实门禁结果：每个会话留最近 20 条（命令、根、结论、单行摘要），经官方 Typert Remote 命名空间 `qualityGate` 的 `latest` / `state` 两个读方法读取，并由 `run` 立即执行一次；读面缺席（精简上下文、旧宿主）时侧栏的结果格显示“本会话尚无记录”，不报错。`@deepseek-ai/dsh-typert-protocol` 进入 devDependencies 与 peerDependencies（与 `dsh-dir-prep-organize` 同形）。

@@ -1,23 +1,23 @@
 # quality-gate：回合结束前的质量门禁。
 # ECC（MIT, github.com/affaan-m/ECC）stop-format-typecheck 移植：
 #   - 编辑记录：本回合编辑过的代码和配置文件（O(1)，md 等非代码文件不检查）；
-#   - agent/turn-stopping 批处理：从编辑路径向上探测最近清单根
-#     （pnpm-workspace 且根 package.json 声明了 check→pnpm check /
-#      Cargo.toml→cargo check / pyproject→ruff / package.json+tsconfig→tsc），
+#   - agent/turn-stopping 批处理：从编辑路径向上探测最近清单根，项目声明优先
+#     （根 package.json 的 check → pnpm check；Makefile 的 check 目标 → make check），
+#     没有声明才按九种语言族各自的标记保守探测（如 Cargo.toml→cargo check、
+#     ruff.toml 或 [tool.ruff]→ruff check、非 workspace 根的 tsconfig.json→tsc --noEmit），
 #     门禁失败经 followup 注入修复指令 → 回合物理不结束（宿主 agent 循环在 turn-stopping
 #     之后二次检查 inbox：有排队项就再开一轮。此处刻意不写行号——那是另一个包的源码位置，
 #     随宿主升级漂移，而它恰恰是本插件唯一的机制前提）；
-#     探测只提项目自己声明过的命令，拿不到脚本清单时宁可跳过这项门禁（防假失败注入）；
+#     没有语言自己的标记就不发命令，宁可漏检也不发会假失败的命令；
 #   - 防止无休止地反复注入：每会话至多 N 次注入（默认 2，按会话跨回合累计、所有根共用一份，
 #     门禁干净通过后重置）；总预算封顶；超时按「未执行」注入不静默通过；
 #     inbox 有待处理时不抢话。
-# 设置卡：enabled / 注入配额 / 门禁预算 / 记忆反馈（开关 + 网关地址 + 密钥凭据引用，
+# 设置卡：enabled / 注入配额 / 门禁预算 / pnpmScripts / securityAudit / 记忆反馈（开关 + 网关地址 + 密钥凭据引用，
 # 记忆反馈默认关闭且地址默认为空 = 不启用；密钥走 dsh 凭据通道，不落设置）。
 #
 # 组合包层：本文件由 package.json 的 dsh.bundle.patch
 # 指向，随 `dsh plugin --profile web add/remove @jayyuen66/dsh-quality-gate` 维护。
-# 本地开发形态可用 `add .`；`./plugins/quality-gate` 不是本仓路径。
-# 行按裸包名引用本包（client-modules 只扫描裸包名条目的 dsh.client 声明）。
+# 本地开发形态可用 `add .`；行按裸包名引用本包（client-modules 只扫描裸包名条目的 dsh.client 声明）。
 # 注意 pnpm ≥12.3.0：12.0.0 的 add 本地目录有 #14437 bug。
 - insert:
     # 固定 id：该供应行必须保持开启；停用后本包设置卡会失去 shared 客户端供应。

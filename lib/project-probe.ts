@@ -5,7 +5,7 @@
 // 这里只如实登记读到的事实，不决定跑哪条门禁——选择策略仍在 lib/gate-detect.ts。
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
+import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/tool";
 import type { ProjectRoot } from "./gate-detect.ts";
 import {
   MANIFESTS,
@@ -334,8 +334,10 @@ export function findManifestRoot(
 }
 
 /**
- * 找到最近的含清单目录之后继续向上找 pnpm-workspace.yaml —— workspace 根优先。
- * monorepo 的子包（admin/src/x.ts）应该跑整个工作区的 `pnpm check`，而不是退化成只跑子包的 `tsc`。
+ * 找到最近的含清单目录之后继续向上找 pnpm-workspace.yaml，返回最近的工作区根。
+ * 是否真的升级由调用方（host.ts 的 rootForFile）判断：外层确实能产出门禁、且子包自己
+ * 没有声明 pnpm 门禁时才升——monorepo 的子包不该退化成只跑 `tsc`，但外层伞工作区的
+ * 全套检查也不能顶掉子包自己给得出的门禁。
  */
 export function workspaceRootUpgrade(root: string, maxDepth: number): string {
   let up = path.dirname(root);

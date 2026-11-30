@@ -41,23 +41,39 @@ import { closeSync, existsSync, openSync, readSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { createRequire } from "node:module";
-// 0.1.7 的设置界面要求宿主 fork 的那个 schemastery：`Schema.prototype.volatile` 只在
-// @deepseek-ai/schemastery 这一枚里存在（installed @deepseek-ai/schemastery/src/index.ts:480-482），
+// 设置界面要求宿主 fork 的那个 schemastery：`Schema.prototype.volatile` 只在
+// @deepseek-ai/schemastery 这一枚里存在（installed @deepseek-ai/schemastery/src/index.ts），
 // 公共的 schemastery 既没有 .volatile()、解析出来的也仍是普通值。
 import Schema from "@deepseek-ai/schemastery";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
-import { markRemote } from "@jayyuen66/dsh-plugin-shared/lib/remote-marker";
+import {
+  markRemote,
+  LOCALE_SETTINGS_NAMESPACE,
+  messagesFor,
+  resolveLocalePreference,
+  scanToolEvents,
+  editPathOf as sharedEditPathOf,
+  editPathsOf as sharedEditPathsOf,
+  type SessionEvent,
+  type ToolCallRecord,
+  settleLessonCall,
+  claimInstance,
+  fieldOf,
+  isPathInside,
+  isRecord,
+  isWorkingDirectory,
+} from "@jayyuen66/dsh-plugin-shared/tool";
 import type { Context, Events, Fiber, Volatile } from "@deepseek-ai/cordis";
 import type { SettingsForms } from "@deepseek-ai/dsh-settings";
 // shell 执行的类型绑官方声明（devDependency @deepseek-ai/dsh-shell，与运行的宿主同版本）。
 // 服务类是 `export declare abstract class ShellExecutor extends Service`
-// （@deepseek-ai/dsh-shell/lib/types/index.d.ts:47）：cordis 的
+// （@deepseek-ai/dsh-shell/lib/types/index.d.ts）：cordis 的
 // `abstract class Service` 带 `protected ctx: Context`（@deepseek-ai/cordis/lib/types/
-// service.d.ts:9-10），TS 对带 protected/private 成员的类按**名义**比较 → 结构替身永远
+// service.d.ts），TS 对带 protected/private 成员的类按**名义**比较 → 结构替身永远
 // 满足不了整个类，所以服务成员只取 `Pick<ShellExecutor, "resolve" | "execute">`。
 // 被 Pick 的那两个方法的入参与返回
 // （ShellExecRequest / ShellExecSpec / ShellExecution / ShellRunResult / ShellSandboxInfo /
-// CollectedOutput，官方出口 lib/types/index.d.ts:11）就此由官方给出，本包不再照抄一个字段。
+// CollectedOutput，官方出口 lib/types/index.d.ts）就此由官方给出，本包不再照抄一个字段。
 import type {
   CollectedOutput,
   ShellExecRequest,
@@ -71,8 +87,8 @@ import type {
 // 仍然是 type-only。
 import type { SandboxPolicyService as HostSandboxPolicyService } from "@deepseek-ai/dsh-sandbox-policy";
 // 值导入：`isCredentialRefName` 和 `credentialRef` 是凭据包自己交出的**官方**校验函数与
-// 带类型品牌的构造函数（installed @deepseek-ai/dsh-credentials/lib/index.js:13 `REF_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/`、
-// :21 / :34）。自己抄一条正则当 ref 的语法（见下面 resolveFeedbackTarget 前那条判断的位置）就多
+// 带类型品牌的构造函数（installed @deepseek-ai/dsh-credentials/lib/index.js 的 `REF_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/`、
+// 同文件其余几处）。自己抄一条正则当 ref 的语法（见下面 resolveFeedbackTarget 前那条判断的位置）就多
 // 一处会跟着宿主变化的判据，所以不抄。两个函数都只处理字符串，而官方的类型品牌没有
 // "只用类型"的写法 ⇒ dsh-credentials 落在 peerDependencies：build-host.mjs 的外部化范围是
 // dependencies ∪ peerDependencies，产物因此留
@@ -83,10 +99,9 @@ import { credentialRef, isCredentialRefName } from "@deepseek-ai/dsh-credentials
 import type { CredentialProvider } from "@deepseek-ai/dsh-credentials";
 import type { Session, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 // 读事件流的官方接口（`Context.sessionQuery`，installed @deepseek-ai/dsh-session-query/
-// lib/types/index.d.ts:23-27）：type-only，运行时由 ctx 注入。见下面 SessionQueryFace。
+// lib/types/index.d.ts）：type-only，运行时由 ctx 注入。见下面 SessionQueryFace。
 import type { SessionObservation } from "@deepseek-ai/dsh-session-query";
 import type { Agent } from "@deepseek-ai/dsh-agent";
-import type { WorkingDirectoryService } from "@deepseek-ai/dsh-working-directory";
 import { EDIT_TOOLS, EditAccumulator } from "./lib/accumulator.ts";
 import { detectGate } from "./lib/gate-detect.ts";
 import type { Gate, ProjectRoot } from "./lib/gate-detect.ts";
@@ -100,11 +115,6 @@ import { messageOf } from "./lib/errors.ts";
 import { MESSAGES, renderTemplate } from "./lib/messages.ts";
 import type { QualityGateMessages } from "./lib/messages.ts";
 // host 侧文案语言跟官方 locale 插件的偏好同源：读它拥有的 settings 命名空间（没注册时用中文）。
-import {
-  LOCALE_SETTINGS_NAMESPACE,
-  messagesFor,
-  resolveLocalePreference,
-} from "@jayyuen66/dsh-plugin-shared/lib/locale";
 import { pushGateFeedback } from "./lib/gateway-feedback.ts";
 import { isCredentialSafeUrl, resolveGatewayUrl, resolveServiceId } from "./lib/gateway-target.ts";
 import type { GatewayTarget } from "./lib/gateway-target.ts";
@@ -112,12 +122,6 @@ import type { GateFeedbackInput } from "./lib/feedback-content.ts";
 // 共享的编辑记录骨架：事件流 → tool/call 与 tool/result 两张表 + 编辑路径提取，与 danger-guard
 // 的证据链共用同一实现。事件类型也取自同一处（SessionEvent）——本包不再自备一份最小的
 // 声明，避免同一个契约写两处、各改各的。
-import {
-  scanToolEvents,
-  editPathOf as sharedEditPathOf,
-  editPathsOf as sharedEditPathsOf,
-} from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
-import type { SessionEvent, ToolCallRecord } from "@jayyuen66/dsh-plugin-shared/lib/tool-events";
 // 编辑语义（成功/被拒绝/已派发中止/普通失败）只有一处实现：投影与回合扫描共用。
 import {
   countsAsEdit,
@@ -130,23 +134,13 @@ import {
 // lesson bus 的失败处理：lesson-loop 的 report 是异步写库的（返回 Promise），只包一层同步
 // try/catch 抓不到 rejection——失败既没有任何记录，又给宿主进程留下一个未处理的拒绝。
 // 同步抛错和异步拒绝共用这一个返回点（三个包调用它时的失败处理做法一致）。
-import { settleLessonCall } from "@jayyuen66/dsh-plugin-shared/lib/lesson-bus";
-import { claimInstance } from "@jayyuen66/dsh-plugin-shared/lib/instance-lock";
-import { fieldOf, isRecord } from "@jayyuen66/dsh-plugin-shared/lib/record";
 import { mountEditLedgerReader } from "./lib/edit-ledger-reader.ts";
 import type { EditLedgerReader, ProjectionsRegistry } from "./lib/edit-ledger-reader.ts";
 
 /**
- * 常见的项目根标记文件：向上找最近的、含清单文件的目录。
- * ruff.toml 必须在这一列：只有 ruff 配置、没有 pyproject.toml 的 Python 工程如果不在这儿
- * 登记，gate-detect 里的 has("ruff.toml") 就永远不会被走到——那类工程根本找不到项目根，
- * 也就永远不会有对应的门禁。
- */
-
-/**
  * 记录编辑时要用的事件读取接口 = 官方 `SessionQueryEngine`（installed
- * @deepseek-ai/dsh-session-query/lib/types/index.d.ts:35 起，cordis `Service` 子类 + private
- * 字段 → 名义比较，整个类拿不出结构等价物）里的 `observeSession` 这一个方法（:47）。
+ * @deepseek-ai/dsh-session-query/lib/types/index.d.ts，cordis `Service` 子类 + private
+ * 字段 → 名义比较，整个类拿不出结构等价物）里的 `observeSession` 这一个方法。
  *
  * 它替代的是 `Session.snapshotEvents()` 这一类同步读：官方把 `snapshotEvents`、`eventAt`
  * 和 `ownEvents` 三个方法一起标了 `@deprecated`（"new calls are prohibited"，installed
@@ -165,8 +159,8 @@ import type { EditLedgerReader, ProjectionsRegistry } from "./lib/edit-ledger-re
  * `Session` 直接给出，不需要视图。
  *
  * ⚠ 这个方法**不**写成 `Pick<SessionQueryEngine, "observeSession">`：官方的返回类型
- * `SessionObservation` 把 `inheritedEventCount` 声明成必填（observation.d.ts:13），而同一个官方包里
- * 放着同一个字段的另一处（@deepseek-ai/dsh-session/lib/types/types.d.ts:109）是**可选**的，
+ * `SessionObservation` 把 `inheritedEventCount` 声明成必填（observation.d.ts），而同一个官方包里
+ * 放着同一个字段的另一处（@deepseek-ai/dsh-session/lib/types/types.d.ts）是**可选**的，
  * cold/prepared 的观察实测也会返回 undefined（resolveEventWindow 里 `?? 0` 那条回退分支由测试
  * 证明真的会走到）。必填的字段去不掉，读取点上的回退就会被 typescript(no-unnecessary-condition)
  * 判成多余的守卫，所以按官方签名重写这个方法、把返回类型换成下面的 `SessionObservationFace`；
@@ -199,7 +193,7 @@ interface SessionQueryFace {
 }
 
 /** 本插件 followup 注入消息的 producer-owned source.kind（和 session-rescue 的
- *  RESCUE_SOURCE_KIND 是同一种写法）。0.1.7 的 V4 准入不再接受已经废弃的包装形式
+ *  RESCUE_SOURCE_KIND 是同一种写法）。当前宿主的 V4 准入不再接受已经废弃的包装形式
  *  `{ kind: 'plugin', plugin }`（session-format-v3-to-v4/src/message-sources.ts
  *  对每个声明的持久消息位抛 "format v4 message requires a producer-owned source
  *  kind"，followup 经 inbox 落到 `agent/inbox/spliced`，正是被拒的那类持久位）；
@@ -218,32 +212,32 @@ interface FollowupMessage {
 }
 
 /** turn-stopping 载荷里 agent 的那部分 = 官方 `Agent` 里本包要用的那几个成员 + 本包的注入写入路径。
- *  `Agent` 是 **interface**（@deepseek-ai/dsh-agent/lib/types/types.d.ts:11 只声明 `id`，
- *  lib/types/runtime-types.d.ts:138-192 以 `declare module './types.ts'` 官方增强补上
- *  session :143 / inbox :145 / status :147 / ctx 与 cancel/send/followup/steer/…），
+ *  `Agent` 是 **interface**（@deepseek-ai/dsh-agent/lib/types/types.d.ts 只声明 `id`，
+ *  lib/types/runtime-types.d.ts 以 `declare module './types.ts'` 官方增强补上
+ *  session / inbox / status / ctx 与 cancel/send/followup/steer/…），
  *  没有私有字段，但整个接口远多于本包需要的，所以仍然用 `Pick` 只取三个：
  *   - `session` 到这里就是官方 `Session` 类（`SandboxPolicyRequest.session` 要的正是**它**，
  *     不是上面那个 SessionRef 视图）；
- *   - `inbox` 是本包的 `InboxQueues` 视图（官方 `Inbox` 在 runtime-types.d.ts:41-45 把
- *     `nextTurn` :43 和 `nextStep` :45 都写成**必填**的 `readonly UserMessage[]`，不进
+ *   - `inbox` 是本包的 `InboxQueues` 视图（官方 `Inbox` 在 runtime-types.d.ts 把
+ *     `nextTurn` 和 `nextStep` 都写成**必填**的 `readonly UserMessage[]`，不进
  *     Pick 的理由见下面 InboxQueues 的说明）；
  *   - `status` 是官方 `AgentStatus`。本包**不**用它判断 idle：turn-stopping 在 running 阶段内
  *     serial 分发，转到 idle 发生在回合结束之后（旧的 `status !== 'idle' → return` 会让门禁
  *     永远不执行）。
  *  `followup` 唯独不进 Pick：官方是 `followup(message: UserMessage): void`
- *  （runtime-types.d.ts:192），而官方 `UserMessage`（@deepseek-ai/dsh-llm/lib/types/
- *  message.d.ts:144）的共享 MessageBase :124 要求 `id: MessageId` :126——那是**字符串**上的 phantom
- *  brand（lib/types/brand.d.ts:14）——还要求 `source: MessageSource` :132（:122 =
+ *  （runtime-types.d.ts），而官方 `UserMessage`（@deepseek-ai/dsh-llm/lib/types/
+ *  message.d.ts）的共享 MessageBase 要求 `id: MessageId`——那是**字符串**上的 phantom
+ *  brand（lib/types/brand.d.ts）——还要求 `source: MessageSource`（同文件 =
  *  `MessageSourceMap` 的值联合，联合里**没有** `plugin:quality-gate` 这个 kind：各 producer
  *  用自己的 `declare module` 增扩，官方示例见 @deepseek-ai/dsh-agent/lib/types/
- *  model-selection.d.ts:8-12）。编译器原话：`Argument of type 'FollowupMessage' is not
+ *  model-selection.d.ts）。编译器原话：`Argument of type 'FollowupMessage' is not
  *  assignable to parameter of type 'UserMessage'. Types of property 'id' are incompatible.
  *  Type 'string' is not assignable to type 'MessageId'`。要满足它就得值导入 brand 的构造器，并且替
  *  宿主声明一个官方联合里没有的 producer kind（宿主侧的 V4 准入走的是迁移表合成
  *  `plugin:<name>`，见上面 GATE_SOURCE_KIND 的说明），这两件都不是本包该做的决定 → 注入用的接口按本包
  *  producer-owned 的形状交出去（见 FollowupMessage）。 */
 /** 官方 `Inbox` 的两个待办队列，在本包里用到的那部分。
- *  官方的声明（@deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts:43,45）把两位都写成必填的
+ *  官方的声明（@deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts）把两位都写成必填的
  *  `readonly UserMessage[]`——那是宿主对**自己**的保证，不是一份递过来的 inbox 的实测
  *  形状：测试假对象和有问题的宿主真的会只给一个队列（test/host-integrity.test.ts 就把整个 inbox 换成
  *  `{ nextTurn }`），于是 `inboxHasPending` 在运行时读到过 undefined。声明和运行结果不一致 ⇒ 两位
@@ -260,9 +254,9 @@ type TurnAgent = Pick<Agent, "session" | "status"> & {
   followup: (message: FollowupMessage) => void;
 };
 
-/** turn-stopping 载荷 = 官方 cordis `Events`（@deepseek-ai/cordis/lib/types/events.d.ts:216）
+/** turn-stopping 载荷 = 官方 cordis `Events`（@deepseek-ai/cordis/lib/types/events.d.ts）
  *  里 `agent/turn-stopping` 条目的 payload
- *  （@deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts:387-391 以 `declare module
+ *  （@deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts 以 `declare module
  *  '@deepseek-ai/cordis'` 官方增强登记，`@mode serial`），
  *  三个字段官方**全部必填**：`{ agent: Agent; turn: number; signal: AbortSignal }`。
  *  本包按"跨进程边界送来的宿主数据都可能缺失"来读，所以只把官方 payload 整体 `Partial` 化、
@@ -276,25 +270,25 @@ type TurnStoppingPayload = Partial<Omit<Parameters<Events["agent/turn-stopping"]
 /** 一次能力调用的完整文件效应策略（harness `SandboxExecutionPolicy`）**不再本地声明**：
  *  本包要持有的就是"shell 请求里那个 sandboxPolicy 字段"，它的类型由官方成员给出——
  *  `ShellExecRequest["sandboxPolicy"]` 的取值范围就是 `SandboxExecutionPolicy`
- *  （@deepseek-ai/dsh-shell/lib/types/types.d.ts:9 引入、:97 声明），
+ *  （@deepseek-ai/dsh-shell/lib/types/types.d.ts 引入、同文件声明），
  *  `SandboxPolicyService.resolve` 返回的也是同一个类型
- *  （@deepseek-ai/dsh-sandbox-policy/lib/types/index.d.ts:88）。dsh-sandbox 不是本包依赖，
+ *  （@deepseek-ai/dsh-sandbox-policy/lib/types/index.d.ts）。dsh-sandbox 不是本包依赖，
  *  所以经官方成员取类型，而不是再抄一遍字段。以前的本地声明把 `sessionId` 抄成 `string`，官方那是带 `brand` 标记的
- *  `SessionId`（@deepseek-ai/dsh-sandbox/lib/types/index.d.ts:27-40，字段 `sessionId?: SessionId`
- *  在 :39）：本包只是整体传过去所以没出问题，但抄窄本身就是一次不一致。
- *  同样不再本地声明的还有 `SandboxMode`（官方 :19 三值联合，与本包旧抄一致）和
- *  `SandboxEnforcement`（官方 :46 `'full' | 'partial'`）——本包只经 `ShellSandboxInfo.mode`
+ *  `SessionId`（@deepseek-ai/dsh-sandbox/lib/types/index.d.ts，字段 `sessionId?: SessionId`
+ *  在同文件）：本包只是整体传过去所以没出问题，但抄窄本身就是一次不一致。
+ *  同样不再本地声明的还有 `SandboxMode`（官方同文件的三值联合，与本包旧抄一致）和
+ *  `SandboxEnforcement`（官方同文件的 `'full' | 'partial'`）——本包只经 `ShellSandboxInfo.mode`
  *  和 `.enforcement` 读它们。 */
 type SandboxExecutionPolicy = NonNullable<ShellExecRequest["sandboxPolicy"]>;
 
 /** ctx.sandboxPolicy 服务：官方 `SandboxPolicyService extends Service`
- *  （@deepseek-ai/dsh-sandbox-policy/lib/types/index.d.ts:71）里 `resolve` 这一个方法的投影——
+ *  （@deepseek-ai/dsh-sandbox-policy/lib/types/index.d.ts）里 `resolve` 这一个方法的投影——
  *  这个类带私有字段（`defaultMode` 和 `workspaceRoot` 是 public readonly，但 `Service` 基类的
  *  protected ctx 让它按名义类型比较），结构替身满足不了整个类，所以只取方法。
- *  请求体到这里是官方的 `SandboxPolicyRequest`（:50）：`session?: Session` 要的是**真实的
+ *  请求体到这里是官方的 `SandboxPolicyRequest`（同文件）：`session?: Session` 要的是**真实的
  *  Session 类**（本包在 resolvePolicy 处交的是 `TurnAgent.session`，也就是官方 Session 本身，
  *  不是那个只服务于已退役读取接口的 SessionRef 视图——视图传不进去，见 resolvePolicy 的注释），
- *  `mode?: SandboxMode` 的意思是"已批准的显式模式覆盖，优先级高于会话策略"（:53），本包从不传。
+ *  `mode?: SandboxMode` 的意思是"已批准的显式模式覆盖，优先级高于会话策略"（同文件），本包从不传。
  *  返回值就是上面的 SandboxExecutionPolicy，两侧的字段都不再由本包重写。
  *  rc.2 新增的 `registerWritableRoot(session, directory)` 也在这里：门禁根可能落在会话
  *  工作区**之上**（会话开在 monorepo 子包，检查要在仓库根跑），`workspace-write` 下它
@@ -302,26 +296,26 @@ type SandboxExecutionPolicy = NonNullable<ShellExecRequest["sandboxPolicy"]>;
 type SandboxPolicyService = Pick<HostSandboxPolicyService, "resolve" | "registerWritableRoot">;
 
 /** 一次沙箱化执行的实际情况 = 官方 `ShellSandboxInfo`（@deepseek-ai/dsh-shell/lib/types/
- *  types.d.ts:31-40，与退出码**各自独立**上报：denied/runnerFailed/enforcement）。本包旧的本地声明
+ *  types.d.ts，与退出码**各自独立**上报：denied/runnerFailed/enforcement）。本包旧的本地声明
  *  与它逐字段相同，所以不再本地声明；`sandboxNote()` 的参数类型改绑官方成员。 */
 
 /** 单条流的捕获输出（截断时保留的是**尾部**）= 官方 `CollectedOutput`：类型由
  *  @deepseek-ai/dsh-subprocess 拥有、由 dsh-shell 原样再导出
- *  （@deepseek-ai/dsh-shell/lib/types/index.d.ts:11、lib/types/types.d.ts:12）：
- *  text 必有、truncated 必有布尔、spillPath 可选（dsh-subprocess/lib/types/types.d.ts:17-24）。 */
+ *  （@deepseek-ai/dsh-shell/lib/types/index.d.ts、lib/types/types.d.ts）：
+ *  text 必有、truncated 必有布尔、spillPath 可选（dsh-subprocess/lib/types/types.d.ts）。 */
 
 /**
  * shell 执行接口里本包要用的方法（本包唯一的 shell 类型）。官方 `ShellExecutor` 只有 `resolve`
- * 和 `execute` 两个抽象方法（@deepseek-ai/dsh-shell/lib/types/index.d.ts:61/:69），而且二者
+ * 和 `execute` 两个抽象方法（@deepseek-ai/dsh-shell/lib/types/index.d.ts），而且二者
  * **收的不是同一个类型**：`resolve` 收调用方给的 `ShellExecRequest`（workdir/timeoutMs/
- * stdoutMaxBytes/signal/sandboxPolicy 全可选，由实现方补默认值并限制范围，types.d.ts:55-98），
+ * stdoutMaxBytes/signal/sandboxPolicy 全可选，由实现方补默认值并限制范围，types.d.ts），
  * `execute` 只收 `resolve` 返回的已解析 `ShellExecSpec`（`onExpiry`、`stdoutMaxBytes`
- * 和 `sandboxPolicy` 都是必填，types.d.ts:104-130）。返回的 `ShellExecution`（:214）扩展
+ * 和 `sandboxPolicy` 都是必填，types.d.ts）。返回的 `ShellExecution` 扩展
  * `ShellProcess`：本包走纯前台路径，只 await 它的 `result()`，进程成员
  * （status/done/kill/readOutput/observed）一个都不读。
- * 0.1.7 唯一的执行入口（0.1.6 的 run/start 已合并到这里）。旧的本地声明把三层的可选性各自抄了一份，
+ * 当前宿主唯一的执行入口（早期版本的 run/start 已合并到这里）。旧的本地声明把三层的可选性各自抄了一份，
  * 现在全部由官方决定：`ShellRunResult.signal` 其实是**必填**的 `NodeJS.Signals | null`
- * （types.d.ts:136），另外还有一个本包不读的必填 `timeoutMs`（:152）。
+ * （types.d.ts），另外还有一个本包不读的必填 `timeoutMs`（同文件）。
  */
 type ShellService = Pick<ShellExecutor, "resolve" | "execute">;
 
@@ -354,10 +348,10 @@ type PolicyResolution =
   | { kind: "unavailable"; reason: string };
 
 /**
- * 官方 `SettingsForms`（installed `@deepseek-ai/dsh-settings/lib/types/index.d.ts:62`，
+ * 官方 `SettingsForms`（installed `@deepseek-ai/dsh-settings/lib/types/index.d.ts`，
  * `Service` 子类 + private `ownerContext/revisions/closed/scheduled/presentations`
- * （:63/:65/:66/:67/:68）→ 名义比较）里本包要用的那几个方法：只用 `configure`（页面策略，:80）与
- * `describe`（跨命名空间读官方 locale 偏好，:96）。此前这里写的是**整个类**，那是对本包
+ * （同文件）→ 名义比较）里本包要用的那几个方法：只用 `configure`（页面策略）与
+ * `describe`（跨命名空间读官方 locale 偏好）。此前这里写的是**整个类**，那是对本包
  * 需求的过度声明——它等于说"宿主必须给我一枚完整的 settings 服务"，而本文件其它每个服务都
  * 只写明自己用到的成员。用投影就不重写签名：入参（包括官方那个可选的 `SettingsDescribeOptions`）
  * 与返回全部由官方成员给出。
@@ -371,13 +365,13 @@ interface InjectedCtx {
   sessionProjections: ProjectionsRegistry;
   /** 官方效应面（`interface Context extends Pick<Fiber, 'effect'>`，installed
    *  `@deepseek-ai/cordis/lib/types/fiber.d.ts`，两条重载）——本地不再重写工厂签名。
-   *  官方的返回类型 `SyncEffect`/`Effect`（fiber.d.ts:49-52）**不接受 `undefined`**："这一趟没有
+   *  官方的返回类型 `SyncEffect`/`Effect`（fiber.d.ts）**不接受 `undefined`**："这一趟没有
    *  要清理的东西"在官方的契约里是交回一个空的 disposer，本包的挂载点交回的都是真正的 disposer。 */
   effect: Context["effect"];
 }
 
 /** 行级配置（组合包的层和用户层那些行的 config:）由 cordis 按导出的 `Config` schema 校验并
- *  填好默认值后传入 apply。0.1.7 起是隐式注册：命名空间 = profile 条目 id（`quality-gate`，
+ *  填好默认值后传入 apply。当前宿主是隐式注册：命名空间 = profile 条目 id（`quality-gate`，
  *  见 cordis.patch.yml），可编辑字段由 schema 上的 `.volatile()` 声明，不再有
  *  `settings.register` 的第二层"底座"——原来的 BUILTIN_BASE 逐字段落成下面的
  *  `.default(...)`，只有一处。volatile 字段以 Volatile 的引用形态交进来，读当前值一律用 `.get()`。 */
@@ -442,19 +436,19 @@ interface LessonLoopReporter {
 
 /**
  * ctx.credentials 这个服务：官方 `CredentialProvider extends Service`
- * （@deepseek-ai/dsh-credentials/lib/types/index.d.ts:120）里 `resolve` **这一个方法**
- * （:130）——整个类带 private 字段，是名义类型比较，结构替身永远满足不了，所以只 Pick 用到的那个方法；
+ * （@deepseek-ai/dsh-credentials/lib/types/index.d.ts）里 `resolve` **这一个方法**
+ * （同文件）——整个类带 private 字段，是名义类型比较，结构替身永远满足不了，所以只 Pick 用到的那个方法；
  * 用投影就不重写签名，入参（带 `brand` 标记的 `CredentialRef`）与返回（`ResolvedCredential | undefined`，
- * :71-76：`value` 是非空密钥，`source` 是来源层）全部由官方给出。本包只读 `.value`，来源层
+ * 同文件：`value` 是非空密钥，`source` 是来源层）全部由官方给出。本包只读 `.value`，来源层
  * 不参与任何判断，但也不再本地抄一个只剩 value 的 `CredentialHit`。
  *
  * 入参**不再**由本包放宽成 `string`：phantom brand 没有"只用类型"的构造写法（编译器原话
  * `Argument of type 'string' is not assignable to parameter of type 'CredentialRef'. Type
  * 'string' is not assignable to type '{ readonly [BRAND]: "CredentialRef"; }'`），而 `as`
  * 被 lint 的 typescript/no-unsafe-type-assertion 禁掉，唯一合法的传法是值导入官方的
- * `credentialRef(value)`（index.d.ts:18；它先按 REF_PATTERN 校验、不合规就抛 TypeError，再交
- * dsh-brand 的恒等函数 `brandString`，@deepseek-ai/dsh-brand/lib/index.js:20-22）。本包在调用之前
- * 先用官方的 `isCredentialRefName`（index.d.ts:28，用法说明 :20-27）判断一次语法——这正是官方对
+ * `credentialRef(value)`（index.d.ts；它先按 REF_PATTERN 校验、不合规就抛 TypeError，再交
+ * dsh-brand 的恒等函数 `brandString`，@deepseek-ai/dsh-brand/lib/index.js）。本包在调用之前
+ * 先用官方的 `isCredentialRefName`（index.d.ts，同文件的用法说明）判断一次语法——这正是官方对
  * "名字来自设置字典"这种来源给出的做法：语法不合格的名字本来就不可能有对应的引用，读成"未配置"
  * 比送进去让它抛错更准确，也就绝不会撞上 `credentialRef()` 的抛错路径。
  * 与本文件开头的发布要求不冲突：值导入的这两个函数都只处理字符串；dsh-credentials
@@ -466,7 +460,7 @@ type CredentialService = Pick<CredentialProvider, "resolve">;
 
 /**
  * 宿主 logger 里本包用到的那几个方法：官方 `ctx.logger(name)` 返回的具名 facade 的方法子集
- * （installed @deepseek-ai/cordis/lib/types/logger.d.ts:55-58
+ * （installed @deepseek-ai/cordis/lib/types/logger.d.ts
  * 的 Logger facade，方法形如 `(format, ...param)`）。这里只声明结构上最小的一份——不 import cordis 的
  * Logger 类型（类类型带 private 字段要按名义类型比较，测试假对象给一个同形状的对象就行）。
  */
@@ -490,7 +484,7 @@ interface HostCtx {
   ) => unknown;
   /** 本插件的 fiber：`configure` 的 owner 必须显式传它（不传时默认是 settings 服务自己的 fiber）。
    *  类型就是官方 `SettingsForms.configure(presentation, owner?: Fiber)`（installed
-   *  `@deepseek-ai/dsh-settings/lib/types/index.d.ts:80`）里的那个 `Fiber`——旧代码写成 `unknown`
+   *  `@deepseek-ai/dsh-settings/lib/types/index.d.ts`）里的那个 `Fiber`——旧代码写成 `unknown`
    *  是为了把任何东西塞进 owner，换成官方类型之后它才真的受约束。
    *  运行时那道 `isRecord(fiber)` 检查留着（见 `isGateHost`）：官方类型说的是宿主的保证，
    *  跨进程递过来的 ctx 是否满足由守卫负责。 */
@@ -518,7 +512,7 @@ interface HostCtx {
     ((name: string) => unknown);
   /** 官方效应面（`Context extends Pick<Fiber, 'effect'>`，installed
    *  `@deepseek-ai/cordis/lib/types/fiber.d.ts`）：本地不再重写工厂签名，返回类型由官方
-   *  `SyncEffect`/`Effect`（:49-52）给出，两者都**不接受 `undefined`**。本包两处挂载点返回的
+   *  `SyncEffect`/`Effect` 给出，两者都**不接受 `undefined`**。本包两处挂载点返回的
    *  都是真正的 disposer（`configure` 的撤销句柄 / `ctx.on` 的退订函数），不需要空 disposer。 */
   effect: Context["effect"];
   /** 注册口（单实例锁要用）。可选：本包其余部分从不碰它，缺了就是「能力缺席」，
@@ -530,7 +524,7 @@ interface HostCtx {
     | undefined;
   /** 事件接线的地方：监听器的**返回类型**这里直接取官方事件条目
    *  （`Events["agent/turn-stopping"]: (this: Scoped<Agent>, payload: {...}) =>
-   *  Promise<void> | void`，installed @deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts:387-391，
+   *  Promise<void> | void`，installed @deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts，
    *  `@mode serial`）——本包的监听器现在要 await 官方观察接口那一次日志读，返回类型由官方给出
    *  之后 `Promise<void>` 就是合法实现，不必在本地把它收窄成 `void`（写成 void 会被
    *  `no-misused-promises` / `strict-void-return` 判成"把 Promise 塞进 void 槽"）。
@@ -562,15 +556,15 @@ const DEFAULT_GATE_STDOUT_MAX_BYTES = 64 * 1024;
 
 /** 设置界面（= profile 条目 `quality-gate` 的可编辑表单）与 loader 行的 config 共用同一份
  *  schema（只有一处，防止两边不一致）。六个字段**全部** `.volatile()`：一个 volatile 字段都没有的条目
- *  会被宿主的 describe() 整条跳过（installed @deepseek-ai/dsh-settings/lib/index.js:413-418
+ *  会被宿主的 describe() 整条跳过（installed @deepseek-ai/dsh-settings/lib/index.js
  *  只在 volatileForm(schema) 有值时才登记条目），写入则抛
- *  `has no volatile fields`（:505-506）。
+ *  `has no volatile fields`（同文件）。
  *  两个容易踩的策略约定（都锁在下面对应的行内注释里，改默认值之前先读）：
  *   - `memoryGatewayUrl` 的默认值是**空串**而不是不给：`""` + feedback-off = 永不推送，
  *     换成 undefined 会把"未配置"变成"字段不存在"，行为不再等价；
  *   - `memoryGatewayKeyRef` 的 `.role('credential-ref')` 与 `.volatile()` **共存**：role 只
  *     写 meta.role（fork 的 role 和 volatile 都走 `extra`＝`{...meta, k: v}` 展开，见
- *     installed @deepseek-ai/schemastery/src/index.ts:385-389），不会抹掉 meta.volatile。 */
+ *     installed @deepseek-ai/schemastery/src/index.ts），不会抹掉 meta.volatile。 */
 export const Config = Schema.object({
   enabled: Schema.boolean().default(true).volatile(),
   maxInjectsPerTurn: Schema.natural()
@@ -781,7 +775,7 @@ function headExcerpt(file: string | undefined): string | undefined {
  * 证据文本。
  *
  * tsc、cargo 这些工具的错误是自上而下排的，**第一条才是真正的原因**，而 harness 的 CollectedOutput
- * 截断时保留的是**尾部**（installed @deepseek-ai/dsh-subprocess/lib/types/types.d.ts:18-23）——
+ * 截断时保留的是**尾部**（installed @deepseek-ai/dsh-subprocess/lib/types/types.d.ts）——
  * 于是不看 `truncated` 就会把原因丢掉，注入给模型的"修这些错"只剩下无关的尾巴。必须：
  *   ①明确标出被截断；②从 spillPath 限量读回开头放在最前；③没有写出文件时明确说明
  *   第一个错误可能已经被丢掉，让模型和用户都知道证据不完整。
@@ -921,7 +915,7 @@ const COMPOSER_AUDIT_MISSING = /command\s+"[^"]+"\s+is not defined/iu;
 /**
  * exit 126/127 且 stderr 出现"不可用"这类说法时，判为**工具/环境不可用**（not-run）。
  *
- * 0.1.14 起不再要求同一行里出现门禁命令的首个 token。旧的合取条件漏掉了一整类真实故障：
+ * 当前实现不再要求同一行里出现门禁命令的首个 token。旧的合取条件漏掉了一整类真实故障：
  * `pnpm check` 的脚本在 `node_modules` 缺失时自己回 127（`[ELIFECYCLE] ... exit code 127`
  * 加 `sh: oxlint: command not found`），首 token 是 `pnpm` 而报错行里只有 `oxlint`，于是被判成
  * 代码失败，模型被要求去"修"一个根本没跑起来的检查。现在任何一行命中都算环境问题：
@@ -1038,7 +1032,7 @@ function unavailableToolOutcome(
  * 把一次 shell.execute().result() 的结果分成三种状态（纯函数：不读 ctx，每条分支都能测）。
  *
  * harness 的 ShellRunResult.sandbox 与退出码是**各自独立**上报的（installed
- * @deepseek-ai/dsh-shell/lib/types/types.d.ts:28：
+ * @deepseek-ai/dsh-shell/lib/types/types.d.ts：
  * "Facts are reported independently of process exit status so callers can distinguish
  * command failures from policy denials and runner failures"），所以必须读它——不读就会把
  * 策略拒绝当成代码失败注入"修这些错"。
@@ -1109,7 +1103,7 @@ function isArrayDelivery(value: unknown): boolean {
  * 还把 any 传进后面的记录逻辑）。`sessionQuery` 服务本身不存在是第三条退路，判断写在
  * `readEditedFiles`（只有那里能发只提示一次的 warn）。
  * 窗口仍然**由本地按 from 切片**：观察接口给的是从日志开头连续的切片（`seq = log.length`
- * 这个连续性契约，installed dsh-session/lib/index.js:1476 的注记），而 `from` 是本包游标算出来的
+ * 这个连续性契约，installed dsh-session/lib/index.js 的注记），而 `from` 是本包游标算出来的
  * 裸 number——这样连 `SessionLogOffset` 的品牌都不必造（官方只要 `SessionId`，那一位从
  * `Session.id` 上拿回来时就带 `brand` 标记）。
  */
@@ -1200,9 +1194,7 @@ function collectEdits(events: readonly SessionEvent[]): PendingEdits {
     }
   }
   for (const result of results) {
-    if (result.callId !== undefined) {
-      outcomes.set(result.callId, editOutcomeOf(result));
-    }
+    outcomes.set(result.callId, editOutcomeOf(result));
   }
   return { records, outcomes };
 }
@@ -1368,9 +1360,9 @@ function settingsOf(config: ConfigShape): ResolvedSettings {
 /**
  * 对 ctx 里本包要用的那几个服务做存在性检查（替代 `ctx as unknown as HostCtx` 断言：严格档下
  * 加豁免注释不是合法手段）。cordis 的 ctx 是运行时的代理，成员齐不齐只能按实际要调的东西核对。
- * 核对的是 **0.1.7 的实际接口**：`settings.configure`（页面策略）+ `settings.describe`
+ * 核对的是 **当前宿主的实际接口**：`settings.configure`（页面策略）+ `settings.describe`
  * （跨命名空间读）+ `inject` + `fiber` + `get`/`on`/`effect`。
- * ⚠ 不能再探 `settings.register`：0.1.7 已经把它连同 get/installSection 一起移除了，
+ * ⚠ 不能再探 `settings.register`：当前宿主已经把它连同 get/installSection 一起移除了，
  * 还拿它当硬性前提会让**每一台真宿主**都判成"服务不全"，`gate not armed` 于是成为
  * 唯一可能出现的失败（本包设置界面失效就是这么发生的）。
  * 缺任何一项一律按失败处理（宁可什么都不做）：不注册监听、不写游标，只记一条 error，
@@ -1395,7 +1387,7 @@ function isGateHost(value: unknown): value is Context & HostCtx {
 /**
  * 子包自己就能给出 pnpm 门禁（项目声明的 `check`，或 `pnpmScripts` 里点名且真声明的脚本）
  * 时，它就是离文件最近、又真能跑起来的那一层门禁；继续往上找外层工作区只会把"改一个子包"
- * 放大成 workspace 的全套检查」——门禁的作用域应当止步于最近的 workspace 根。
+ * 放大成 workspace 的全套检查——门禁的作用域应当止步于最近的 workspace 根。
  *
  * `securityAudit` 刻意**不**参与这个判断：它是选完根之后追加的独立供应链扫描层，不是项目
  * 自己的门禁；把它算进 pnpm 命中会让一个只有 lockfile 的子包截停向上探测，或让只有 lockfile
@@ -1413,7 +1405,7 @@ function hasPnpmCheckGate(root: ProjectRoot, extraScripts: readonly string[]): b
  * `npx tsc --noEmit` 或 `ruff check` 会被这次上移抹掉，而且没有任何输出。
  *
  * 反方向也一样：子包自己就是 workspace 根、也能给出门禁时不再往上——否则"本仓自己的门禁"
- * 会被外层伞工作区的全套 `pnpm check` 挤掉，改一个仓要等着跑九个仓。
+ * 会被外层伞工作区的全套 `pnpm check` 挤掉，改一个仓要等着跑十个仓。
  */
 function rootForFile(
   useRoot: string,
@@ -1658,7 +1650,7 @@ function getShell(rt: GateRuntime): ShellService | undefined {
 
 /** 取本会话解析后的沙箱策略。`session` 传官方的 `Session` 类本身：
  *  官方 `SandboxPolicyRequest.session` 要的就是这个类（@deepseek-ai/dsh-sandbox-policy/lib/
- *  types/index.d.ts:52），而 `Session` 带私有字段、按名义类型比较 —— 本包那个只为已退役的同步
+ *  types/index.d.ts），而 `Session` 带私有字段、按名义类型比较 —— 本包那个只为已退役的同步
  *  读取接口存在的 SessionRef 视图传不进去，编译器原话：`Type 'SessionRef' is missing the following
  *  properties from type 'Session': log, surfaceManager, surface, firstLiveSeq, and 18 more`。
  *  这里要的是 turn-stopping 载荷里那个真实的 Session，所以用官方类型而不是视图。 */
@@ -1692,10 +1684,11 @@ function resolvePolicy(
   return result;
 }
 
-/** 一个绝对路径是否落在某个目录之下（等于该目录也算；`..` 前缀与跨盘符都不算）。 */
+/** 一个绝对路径是否落在某个目录之下（等于该目录也算；`..` 前缀与跨盘符都不算）。
+ *  判据本体在 shared `lib/path-scope`：等值由 `relative` 的空串判，`..cache`
+ *  这类名字按路径组件算（不误判成上跳）。 */
 function isUnderDirectory(directory: string, candidate: string): boolean {
-  const relative = path.relative(directory, candidate);
-  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+  return isPathInside(directory, candidate, path);
 }
 
 /**
@@ -1855,21 +1848,9 @@ function noteLedgerEdits(
  * （异常、旧形状、测试 mock）保守地直接记录，避免漏掉门禁。
  * fork 前缀：子代理会话从父会话 fork 时，
  * 事件流里带着父事件的前缀，游标从 0 开始首读会把父会话的历史编辑一起算进来、多跑门禁。
- * Session.inheritedEventCount（0.1.2-rc.1 起公开的只读属性）给出 fork 的位置——首读的下限
+ * Session.inheritedEventCount（当前宿主公开的只读属性）给出 fork 的位置——首读的下限
  * 取这个位置而不是 0，父会话的前缀自然跳过；属性缺失时退回 0（和旧行为一样，保守地不漏门禁）。
  */
-/** 官方工作目录服务的最小读取形状（`WorkingDirectoryService.get(session)` 同步、无 fs I/O）。 */
-interface WorkingDirectoryFace {
-  get?: WorkingDirectoryService["get"];
-}
-
-function isWorkingDirectory(value: unknown): value is WorkingDirectoryFace {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return value["get"] === undefined || typeof value["get"] === "function";
-}
-
 /** 会话**当前**工作目录：`ctx.workingDirectory.get(session)` 优先，服务缺席或给不出非空串时
  *  回落 `session.header.cwd`（创建期快照）。`header.cwd` 在换目录后仍是建会话时的旧值，门禁的
  *  相对路径解析、记忆归属与总线载荷都必须用活目录。 */
@@ -2491,7 +2472,7 @@ interface GateBatchState extends GateBatchInput {
  * 单条门禁这一趟能拿到的窗口：**从共享池里先到先得，但要给后面的门禁留出最小可用份额**。
  *
  * 均分（`budget / gates.length`）在真实仓库上是错的：一条 `pnpm check` 在伞工作区根上串行跑
- * 十几个仓，实测 240s（`node scripts/check-all.mjs`：`real 240.68`，十个仓逐个跑完），而单仓
+ * 十个仓，实测 240s（`node scripts/check-all.mjs`：`real 240.68`，十个仓逐个跑完），而单仓
  * `pnpm check` 也要 64s。按条数均分时（600s / 10 条 = 60s）每一条的窗口都**短于一次门禁的固有耗时**，
  * 于是必然全部超时——报出来的却是「60s 预算内未完成」，看起来像配置没设置，实际是分配规则注定跑不完。
  *
@@ -3051,7 +3032,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
   // 非 volatile 的部署值：普通值的形态（不用 .get()），装载时读一次，改 cordis.yml 里的行 config 就能改。
   const { maxRootDepth, gateStdoutMaxBytes: stdoutMaxBytes } = config;
 
-  // 0.1.7 起命名空间是**隐式**的：宿主把本条目导出的 Config 里标了 `.volatile()` 的字段
+  // 当前宿主的命名空间是**隐式**的：宿主把本条目导出的 Config 里标了 `.volatile()` 的字段
   // 投影成设置表单，ns = profile 条目 id（`quality-gate`，见 cordis.patch.yml），行 config
   // 由同一份 schema 校验并填好默认值之后交进 apply —— 插件侧不再有 register，也没有第二层底座。
   // 只剩页面策略要声明：本包自带卡片，别让宿主再生成一份自动表单页。owner 必须显式传
@@ -3063,7 +3044,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
 
   // 注入文案的语言跟随官方 locale 偏好：用户在"设置 → 常规"改了语言之后，下一个回合结束
   // 用的就是新文案（不用重启，也不加插件自己的语言设置项）。
-  // 跨命名空间读在 0.1.7 只有 describe() 这一条路：挑出 ns === 'locale' 那一行的 value
+  // 跨命名空间读只有 describe() 这一条路：挑出 ns === 'locale' 那一行的 value
   // （没装 client-locale，或者那个条目没有 volatile 字段 → 宿主不投影它 → undefined → 用中文默认）。
   const localeMessages = (): QualityGateMessages =>
     messagesFor(
@@ -3123,7 +3104,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
 
   svc.on("agent/turn-stopping", async (payload) => {
     // 门禁是附加能力，绝不能因为它自己出错就把整轮对话弄失败：turn-stopping 走
-    // dispatch.serial 派发（agent-loop/src/agent.ts:317），监听器抛错会被
+    // dispatch.serial 派发（agent-loop/src/agent.ts），监听器抛错会被
     // agent-loop 折成 turn/end kind:error code=UNKNOWN（用户看到"本轮运行失败"）。
     // 整段包 try/catch：门禁自己出问题只记日志并明确说明，和 runGate 的
     // "没跑成不得算通过"是同一条原则。
@@ -3132,7 +3113,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
       // "门禁自己的异常不能把回合弄失败"的最后保护——不 await 的话读取的 rejection 会绕过它变成
       // 游离的 Promise（除了 no-floating-promises，更是把这层保护作废）。监听器已按官方
       // `Promise<void> | void` 的签名改成 async（installed dsh-agent/lib/types/
-      // runtime-types.d.ts:387-391），而 turn-stopping 是 `@mode serial` 派发：await 等的
+      // runtime-types.d.ts），而 turn-stopping 是 `@mode serial` 派发：await 等的
       // 只有那一次本地日志读取，门禁的主体仍在下面放后台，不拖回合收尾。
       await handleTurnGate(rt, payload);
     } catch (error) {
@@ -3147,7 +3128,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
   // 放弃），再 abort 正在跑的门禁（shell 执行随组合信号终止、迟到的结果就地丢弃），最后 await
   // 全部批次结束才真正退出——只把 disposed 置成 true 不够：门禁的子进程会活过卸载、结果被静默
   // 丢掉。返回 Promise 是合法的：cordis 的 disposer 允许 async（"they may be async, in which
-  // case unloading awaits them"，installed @deepseek-ai/cordis/lib/types/fiber.d.ts:36-40）。
+  // case unloading awaits them"，installed @deepseek-ai/cordis/lib/types/fiber.d.ts）。
   // 会话级的记录（配额、游标、累加器）一起废弃，不留给下一装载周期。
   svc.effect(() => () => {
     rt.disposed = true;
