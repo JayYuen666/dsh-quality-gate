@@ -229,11 +229,7 @@ describe("project-probe", () => {
         '{\n/* "references": [ {"path": "../a"} ] */\n"compilerOptions": {"strict": true}\n}',
       );
       assert.equal(probeProjectRoot(root).tsconfigReferences, false);
-      await put(
-        root,
-        TSCONFIG,
-        '{"note": "\\\"references\\\": [ { \\\"path\\\": \\\"../a\\\" } ]"}',
-      );
+      await put(root, TSCONFIG, String.raw`{"note": "\"references\": [ { \"path\": \"../a\" } ]"}`);
       assert.equal(probeProjectRoot(root).tsconfigReferences, false);
 
       // 数组存在但没有有效 path 项，不能当成 project references。

@@ -279,7 +279,9 @@ describe("发布形态", () => {
   it("files 覆盖全部入口目标（换个发布器也不会发出悬空入口）", async () => {
     const { manifest, shipped } = await readSurface();
     const targets = entryFiles(manifest);
+
     expect(targets.length, "入口面不该是空的").toBeGreaterThan(0);
+
     for (const target of targets) {
       const relative = asRelative(target.file);
       // 通配出口没有固定文件名：要求至少一枚随包文件命中，否则“新增通配出口指向的文件”
@@ -287,6 +289,7 @@ describe("发布形态", () => {
       const covered = relative.includes("*")
         ? [...shipped].some((name) => wildcardPattern(relative).test(name))
         : shipped.has(relative);
+
       expect(covered, `${target.label} 指向 ${target.file}，但它不在 files 覆盖范围内`).toBe(true);
     }
   });
@@ -318,8 +321,11 @@ describe("发布形态", () => {
       )
       .map((entry) => entry.name)
       .toSorted();
+
     expect(docs.length, "至少要扫到 README").toBeGreaterThan(0);
+
     const missing = docs.filter((name) => !shipped.has(name));
+
     expect(missing, "这些文档不会随包发布：把它们加进 package.json 的 files").toStrictEqual([]);
   });
 });
@@ -347,9 +353,11 @@ const SHIPPED_ARTIFACTS = ["host.js", "client.js"];
  */
 async function readArtifact(name: string): Promise<string> {
   const file = path.join(pkgDir, name);
+
   expect(existsSync(file), `${name} 不在盘上：先跑 pnpm run build && pnpm run build:client`).toBe(
     true,
   );
+
   return readFile(file, "utf8");
 }
 
@@ -420,6 +428,7 @@ describe("发布产物的内容面", () => {
           ),
         ),
     );
+
     expect(hits, "发布产物里出现了随时间失真的指涉").toStrictEqual([]);
   });
 
@@ -438,6 +447,7 @@ describe("发布产物的内容面", () => {
         .filter((specifier) => !declared.has(packageNameOf(specifier)))
         .map((specifier) => `${artifact.file}: ${specifier} 没有对应的依赖声明`),
     );
+
     expect(dangling, "产物引用了 manifest 里不存在的包").toStrictEqual([]);
   });
 });
@@ -459,6 +469,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     const leaked = Object.keys(manifest.dependencies ?? {}).filter((name) =>
       name.startsWith("@deepseek-ai/"),
     );
+
     expect(leaked, "这些宿主包会随消费方装进 profile，物化出第二份实例").toStrictEqual([]);
   });
 
@@ -477,6 +488,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
         name.startsWith(DSH_PREFIX) &&
         !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u.test(range),
     );
+
     expect(ranged, "这些 dsh-* 开发依赖没有精确钉住版本").toStrictEqual([]);
   });
 
@@ -488,12 +500,15 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     const dshDev = Object.entries(manifest.devDependencies ?? {}).filter(([name]) =>
       name.startsWith(DSH_PREFIX),
     );
+
     expect(
       dshDev.length,
       "至少要有一个固定版本的 dsh-* 开发依赖，否则这条断言没有实际校验作用",
     ).toBeGreaterThan(0);
+
     const baseline = dshDev[0]?.[1];
     const drifted = dshDev.filter(([, range]) => range !== baseline);
+
     expect(drifted, `这些 dsh-* 与 ${baseline} 不同版本`).toStrictEqual([]);
   });
 
@@ -503,10 +518,13 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     // plugin-compatibility 里 engines.dsh 存在即独判），所以这一位是发布元数据的含义问题。
     const { manifest } = await readSurface();
     const bare = manifest.peerDependencies?.["@deepseek-ai/dsh"] ?? "";
+
     expect(bare, "裸 dsh 的 peer 缺失：支持窗口就失去基准了").toMatch(/^\^/u);
+
     const offPolicy = Object.entries(manifest.peerDependencies ?? {}).filter(
       ([name, range]) => name.startsWith(DSH_PREFIX) && range !== bare,
     );
+
     expect(offPolicy, "这些 dsh-* peer 与裸 dsh 不是同一条范围").toStrictEqual([]);
   });
 
@@ -515,20 +533,25 @@ describe("宿主依赖的版本形状（升级防线）", () => {
     // 写成同一份插入符范围，所以这里要求逐字相等：算子一分叉，宿主装载时的版本判据和编译目标就各说各话。
     const { manifest } = await readSurface();
     const peer = manifest.peerDependencies?.["@deepseek-ai/dsh"] ?? "";
+
     expect(peer, "peer 的 @deepseek-ai/dsh 缺失，engines 失去基准").not.toBe("");
     expect(manifest.engines?.["dsh"], "engines.dsh 必须与 peer 同一份范围，不能各说各话").toBe(
       peer,
     );
+
     // 运行时底线取宿主发布线的那一档：宿主自 0.2.3-alpha.2 起声明 `^24.22.3 || >=26.13.1`，插件
     // 声明得比宿主还低等于承诺一个宿主起不来的执行环境。
     const node = manifest.engines?.["node"] ?? "";
     const floor = /(?<major>\d+)\.(?<minor>\d+)/u.exec(node);
+
     expect(
       floor,
       `engines.node 缺失或不含版本号：${node === "" ? "(未声明)" : node}`,
     ).not.toBeNull();
+
     const major = Number(floor?.groups?.["major"] ?? "0");
     const minor = Number(floor?.groups?.["minor"] ?? "0");
+
     expect(
       major > 24 || (major === 24 && minor >= 22),
       `engines.node 低于宿主发布线 24.22.3：${node}`,
@@ -540,7 +563,9 @@ describe("注释与文档没有内部指涉", () => {
   it("源码与文档的注释里没有日期", async () => {
     const collected = await collectSources(pkgDir, "");
     const sources = collected.toSorted();
+
     expect(sources.length, "至少要扫到源码文件").toBeGreaterThan(0);
+
     const texts = await Promise.all(
       sources.map(async (file) => ({
         file,
@@ -566,22 +591,26 @@ describe("注释扫描器自身", () => {
   it("行尾的双斜杠注释也参与门禁：日期写在行尾也要被看见", () => {
     const date = "2026-10-30";
     const sample = `const value = 1; // ${date}${nl}const other = 2;`;
+
     expect(commentLines("probe.ts", sample)).toStrictEqual([` ${date}`]);
   });
 
   it("字符串字面量里的双斜杠不是注释起点", () => {
     const sample = `const url = "http://127.0.0.1:8420";${nl}const next = 1; // real-comment`;
+
     expect(commentLines("probe.ts", sample)).toStrictEqual([" real-comment"]);
   });
 
   it("正则字面量里的引号不影响行尾注释识别", () => {
     const quotes = "\u0022\u0027\u0060";
     const sample = `const re = /[${quotes}]/u;${nl}const after = 1; // trailing-comment`;
+
     expect(commentLines("probe.ts", sample)).toStrictEqual([" trailing-comment"]);
   });
 
   it("行内的块注释参与门禁，跨行的块注释按行拆开", () => {
     const sample = ["const a = 1; /* first */", "/* second", " third */", "const b = 2;"].join(nl);
+
     expect(commentLines("probe.ts", sample)).toStrictEqual([" first ", " second", " third "]);
   });
 });
@@ -600,6 +629,7 @@ describe("版本与变更记录", () => {
     if (top === undefined) {
       throw new Error("CHANGELOG.md 里没有任何版本标题");
     }
+
     expect(top, "CHANGELOG 顶部版本必须与 package.json 的 version 一致").toBe(manifest.version);
   });
 });

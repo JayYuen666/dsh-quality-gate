@@ -41,6 +41,7 @@ const EDITED_TS_FILE = wPath("src", "a.ts");
 
 describe("EditAccumulator：记录本回合编辑过的文件", () => {
   let acc: EditAccumulator;
+
   beforeEach(() => {
     acc = new EditAccumulator();
   });

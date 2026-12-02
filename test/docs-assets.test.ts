@@ -431,6 +431,7 @@ describe("svg poster contract", () => {
   it("every check rejects its own mutation", () => {
     for (const mutation of mutations) {
       const mutated = mutation.change(SAFE_SVG);
+
       expect(mutated).not.toBe(SAFE_SVG);
       expect(svgSourceProblems(mutated)).toStrictEqual([mutation.expected]);
     }
@@ -438,6 +439,7 @@ describe("svg poster contract", () => {
 
   it("poster size and accessibility shell are structural", async () => {
     const source = await readFile(path.join(pkgDir, MUTATION_TARGET), "utf8");
+
     expect(svgSizeProblems(source)).toStrictEqual([]);
     expect(source).toContain(IMAGE_ROLE);
   });
@@ -446,6 +448,7 @@ describe("svg poster contract", () => {
 describe("gate flow poster contract", () => {
   it.each(GATE_FLOW_FILES)("clean gate flow: %s", async (file) => {
     const source = await readFile(path.join(pkgDir, file), "utf8");
+
     expect(gateFlowProblems(source, GATE_FLOW_META[file])).toStrictEqual([]);
   });
 
@@ -501,6 +504,7 @@ describe("gate flow poster contract", () => {
     const en = GATE_FLOW_META["docs/images/gate-flow.svg"];
     for (const mutation of mutations) {
       const mutated = mutation.change(GATE_FLOW_SAFE);
+
       expect(mutated).not.toBe(GATE_FLOW_SAFE);
       expect(gateFlowProblems(mutated, en)).toStrictEqual([mutation.expected]);
     }

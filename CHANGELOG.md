@@ -5,6 +5,10 @@
 版本标题不写发布日期（各版发布时间以 npm registry 为准，`npm view <包名> time` 取得到），并按需
 增设标准六类之外的小节（如 `Tests`、`Not changed, deliberately`）。
 
+## 0.1.16
+
+本版无运行期变化：shared 经 catalog 抬到 `^0.3.3`（两份 README 的 shared 下限同步），测试按新版格式化器的空行约定重排。开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。门禁矩阵、探测与注入行为不变。
+
 ## 0.1.15
 
 shared 经 catalog 抬到 `^0.3.1`（两份 README 的下限同步）：运行期入口收敛为 `./tool` / `./client`，本仓导入全部迁移，host 构建经 `toolImportTransform` 拆分 `/tool`；client 仍按 `dsh.client.external` 外置 `/client`。设置卡草稿层改用 `useCardDraft`，数字边界改用 `numberBoundsOf`；Remote 读取器接入 `parseOrThrow` / `remoteMounterOf`；本地副本删除，`deriveProjectKey` 等改从 `./tool` 取。devDependencies 补 `dsh-fs-patch`、`dsh-output-retention` 与 `@rolldown/plugin-transform-imports`（peer 同步）。门禁矩阵、探测与注入行为不变。

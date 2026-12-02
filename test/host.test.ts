@@ -542,6 +542,7 @@ function skipWarnCount(lines: string[]): number {
 describe("quality-gate host 接线", () => {
   let ctx: MockCtx;
   let project: string;
+
   beforeEach(() => {
     ctx = createMockCtx();
     project = makeProject("proj");
@@ -1858,6 +1859,7 @@ function makeWsProject(name: string, opts: { checkScript: boolean }): string {
 
 describe("quality-gate: pnpm check script 探测", () => {
   let ctx: MockCtx;
+
   beforeEach(() => {
     ctx = createMockCtx();
     applyGate(ctx, ctx.value);
