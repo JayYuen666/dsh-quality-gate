@@ -11,8 +11,8 @@
   <a href="https://www.npmjs.com/package/@jayyuen66/dsh-quality-gate"><img src="https://img.shields.io/npm/d18m/@jayyuen66/dsh-quality-gate?style=flat-square" alt="npm downloads (total)" /></a>
   <a href="https://github.com/JayYuen666/dsh-quality-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-quality-gate/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
-  <img src="https://img.shields.io/badge/node-%5E24.22.3%7C%7C%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,25 +28,6 @@
 </p>
 
 **一个 [dsh](https://github.com/deepseek-ai/deepseek-harness) 插件：回合结束时的质量门禁——本轮改过代码/配置文件，就在回合结束前跑该项目自己声明的检查；未通过经 `agent.followup` 注入修复指令、开新回合接着修，配额与总预算封顶。**
-
-## <img src="https://api.iconify.design/lucide/file-text.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 目录
-
-- [ 目录](#-目录)
-- [ 它做什么](#-它做什么)
-- [ 安装](#-安装)
-  - [ shared 的版本下限](#-shared-的版本下限)
-- [ 确认它在正常工作](#-确认它在正常工作)
-- [ 它不提供什么](#-它不提供什么)
-- [ 在 dsh 里启用](#-在-dsh-里启用)
-- [ 跑哪些门禁：声明优先，其次九种语言族加 Bazel](#-跑哪些门禁声明优先其次九种语言族加-bazel)
-- [ 设置项](#-设置项)
-- [ 对外接口](#-对外接口)
-- [ 数据与隐私](#-数据与隐私)
-- [ 已知边界](#-已知边界)
-- [ 常见问题](#-常见问题)
-- [ 开发](#-开发)
-- [ 反馈](#反馈)
-- [ 许可](#-许可)
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 它做什么
 
@@ -64,13 +45,11 @@ dsh plugin --profile web add @jayyuen66/dsh-quality-gate
 
 卸载：`dsh plugin --profile web remove @jayyuen66/dsh-quality-gate`。包在公共 npm 上，安装不需要凭据，也不需要配作用域源。
 
-- **要求 Node.js `^24.22.3 || >=26.13.1`。** 这条范围与宿主自己声明的一致（Node 25 不在其中）；产物按这一档构建，并使用 `AbortSignal.any` 这类较新的运行时能力。
-- **要求宿主 `dsh` 在 `0.2.3-alpha.3` 这条宿主线上。** 宿主读取的版本要求是 `engines.dsh`（`^0.2.3-alpha.3`），兼容性**只由它决定**；预发布版本参与范围比较，`0.3.0` 及以后要走明确承担风险的授权命令 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
-- **运行时依赖 `@jayyuen66/dsh-plugin-shared` 必须在同一 registry 上且不低于 `0.3.3`**（单实例锁、占位符插值、卡片样式注入与带 guard 的越界保存门禁都从它导入，工具失败身份另读 `ToolResultRecord.error`），否则整组 404 或装载时报 `does not provide an export named ...`。
-- **`typescript` 是真实的 `dependencies`**：`tsc` 这条门禁的兜底入口——工程自己装的那份优先，其次随包安装的这份，运行时不联网，从不走 `npx` 的自动下载。
-- **`zod` 也是真实的 `dependencies`**：编辑台账的投影状态和设置卡的值、草稿都用它校验形状；版本走伞根 catalog。client 产物按宿主的 `PLATFORM_MODULES` 保持 `require("zod")` 外部化。
-- **`@deepseek-ai/schemastery` 由宿主解析、不由本包安装**：只有宿主 fork 的那一枚能把 `.volatile()` 字段解析成活的引用，换成公共的 schemastery 就变成改设置要重启才生效。`@deepseek-ai/dsh-credentials` 的两个校验函数是值导入，`@deepseek-ai/dsh-typert-protocol` 则提供 Remote 的 Service 基类，因此两者都落在 `peerDependencies`——`dependencies` 里不放任何 `@deepseek-ai/*` 是发布契约（`test/publish-manifest.test.ts` 固定这一点：写在 `dependencies` 里的宿主包会在使用者自己的 profile 里再装一份，和正在运行的宿主并存）。
-- 本地目录形态安装需 pnpm ≥ 12.3.0（12.0.0 的本地目录 `add` 有已知缺陷）。
+- **要求 Node.js `>=24.22.3`。** 本包统一声明这一下限；宿主能否启动仍由宿主自己的 `engines.node` 决定。产物按这一档构建，并使用 `AbortSignal.any` 这类较新的运行时能力。
+- **要求宿主 `dsh` 在 `0.2.3-alpha.4` 这条宿主线上。** 宿主读取的版本要求是 `engines.dsh`（`^0.2.3-alpha.4`），兼容性**只由它决定**；预发布版本参与范围比较，`0.3.0` 及以后要走明确承担风险的授权命令 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
+- **运行时依赖 `@jayyuen66/dsh-plugin-shared` 必须在同一 registry 上且不低于 `0.3.4`**（单实例锁、占位符插值、卡片样式注入与带 guard 的越界保存门禁都从它导入，工具失败身份另读 `ToolResultRecord.error`），否则整组 404 或装载时报 `does not provide an export named ...`。
+- **`typescript` 与 `zod` 是真实的 `dependencies`。** `tsc` 门禁优先用工程自己装的编译器，其次随包那份；运行时不联网、从不走 `npx` 下载。`zod` 校验编辑台账与设置卡的形状，版本走伞根 catalog，client 产物保持 `require("zod")` 外部化。
+- **`@deepseek-ai/*` 不进 `dependencies`**（`test/publish-manifest.test.ts` 钉着）：`schemastery` 由宿主提供（只有宿主 fork 认 `.volatile()`），`dsh-credentials` 与 `dsh-typert-protocol` 的值导入落在 `peerDependencies`。本地目录安装需 pnpm ≥ 12.3.0。
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> shared 的版本下限
 
@@ -98,11 +77,9 @@ bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `d
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 在 dsh 里启用
 
-- 组合包形态：`package.json` 的 `dsh.bundle.patch` 指向 `cordis.patch.yml`，里面有一条 `- id: dsh-plugin-shared` 供应行（必须保持开启；停用后卡片会失去 shared 组件供应），再加一条 `- id: quality-gate`、`name` 为裸包名（宿主只对裸包名条目扫 `dsh.client`）；`dsh plugin --profile web add/remove` 维护这些行。卡片组件来自 shared 的客户端行，以 `@jayyuen66/dsh-plugin-shared/client` 外置（`dsh.client.external` 同步声明这一条，供宿主把供应行排进启动图）；宿主模块表提供 `react`、`zod` 与这条 shared 供应。
-- Host 侧唯一必需的依赖是 `settings`（`default.inject = ["settings"]`）；取值的优先级是：设置卡里的运行时值 > 注册行的 `config:` > schema 里的内置默认。
-- Client 半（`dsh.client.platform = web`、`immediately: true`）往插件管理页的 `plugins.bundle.config` 槽注入一张卡。两枚标识刻意不同源：槽位 key 是 **bundle 包名** `@jayyuen66/dsh-quality-gate`，设置命名空间与 `configForms.get()` 用的是**裸条目 id** `quality-gate`——写混了卡片哪都不渲染。
-- 卡片的保存明确分两步：改动先留在本地暂存（状态条提示），点"保存"才逐键**串行**写入并检查返回的 `Promise<boolean>` 受理标记——第一个 `false` 就停手、显示 `saveRejected` 并保留还没写入的改动；写入 reject 显示 `saveFailed`。保存期间输入框还能编辑，这期间产生的新改动留在待保存内容里，不会被这一次保存顺带抹掉；"撤销"丢弃暂存。清空一个输入框 = unset，恢复该字段的 schema 默认值。
-- 有两个部署用的值卡上没有对应的行，只能写在注册行的 `config:` 上、改值要重启才生效：`maxRootDepth`（向上找项目根的层数）和 `gateStdoutMaxBytes`（证据捕获上限），默认值见设置表。
+- 组合包补丁含 `- id: dsh-plugin-shared` 供应行（必须保持开启，停用后卡片失去组件供应）与一条裸包名的 `- id: quality-gate` 条目。槽位 key 是**包名** `@jayyuen66/dsh-quality-gate`，设置命名空间与 `configForms.get()` 用**条目 id** `quality-gate`——写混了卡片不渲染。
+- Host 侧唯一必需的依赖是 `settings`；取值优先级：卡片运行时值 > 注册行 `config:` > schema 默认。
+- 卡片插入 `plugins.bundle.config` 槽，改动先暂存、点「保存」逐键写入，清空输入框即恢复默认值。部署值 `maxRootDepth` 与 `gateStdoutMaxBytes` 卡上没有行，只能写在注册行 `config:`，重启生效。
 
 ## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 跑哪些门禁：声明优先，其次九种语言族加 Bazel
 
@@ -146,18 +123,6 @@ bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `d
 
 修复注入按会话跨回合计数，只有全部门禁通过后才重置。一个回合的所有检查共享 `gateBudgetMs`；超时属于 `not-run`，绝不静默放行。部署值 `maxRootDepth` 与 `gateStdoutMaxBytes` 没有卡片控件，写在注册行的 `config:` 块中后需要重启才生效。
 
-## <img src="https://api.iconify.design/lucide/network.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 对外接口
-
-- **没有 HTTP 接口**：本包不注册任何路由或端点，也没有供外部调用的接口。
-- **卡片读取面**：官方 Typert Remote 命名空间 `qualityGate`（`src/remote.ts` 的 `QUALITY_GATE_NAMESPACE`）向本包侧栏提供 `latest()`、`run({sessionId})`、`state({sessionId})`，经宿主 `/api` 网关；它不是本包路由，也不是对外公共 API。
-- **对宿主**：settings 命名空间 `quality-gate` 是隐式注册的（命名空间 = 条目 id，可编辑字段由 `Config` 上标了 `.volatile()` 的项决定，不再有 `settings.register`）；schema 和注册行的 `config` 共用同一份 `Config`。页面策略声明为 `auto: false`——本包自带卡片，别让宿主再生成一份自动表单。
-- **注入的 followup**：`role: "user"`、`source: { kind: "plugin:quality-gate" }`、id 是 `quality-gate-` 开头加一个 UUID。
-- **注入给模型的文案只有四类**，统一带 `[quality-gate]` 开头与命令、项目根的上下文：修复指令；门禁"未能执行"的说明；时间预算不够而未执行的清单（追加在那条说明里）；次数用完之后的放行说明。
-- **日志**走宿主的具名 logger（`info` / `warn` / `error` 三个方法），那个服务不存在时才用 `console`。
-- **语言**：host 侧的文案跟随官方 settings 的 `locale` 偏好，没注册时用中文，改语言下一回合生效；卡片文案走官方 client locale，切换语言由宿主重新渲染，不用重新加载页面。
-- **对总线**（装了 lesson-loop 时）：`report({ source: "quality-gate", category: "gate-failure" | "gate-not-run", cwd, sessionId, turn, signature: 命令串, detail: 全文证据, evidence: { root, command, kind } })`。总线不存在时报告直接丢弃，门禁照常运行；`memoryFeedback` 开关不影响总线上报。
-- **可选的对外发送**：向 `memoryGatewayUrl` 发 `POST /v2/conversation/add`，超时上限 5 秒。请求头带 Bearer 令牌和 `x-tdai-service-id`（环境变量 `TDAI_SERVICE_ID` 可以覆盖，默认 `default`）；body 是 `session_id: "dsh-agent"` 加一条 `assistant` 消息，`agent_id` 取会话 cwd 的尾目录名加 8 位 sha256 前缀（和 lesson-loop 的项目键用同一个生成函数）。
-
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 数据与隐私
 
 | 项目 | 内容 |
@@ -196,10 +161,11 @@ bundle 顺序也会决定这件事：alpha.3 起，多个 bundle 插入同名 `d
 
 ```sh
 pnpm install
-pnpm run check   # typecheck（四个 tsconfig）→ lint → client 构建 → host 构建 → 测试（含覆盖率）→ tarball 核对 → 格式
+pnpm run check   # check:pre（门禁，只要源码）→ client 构建 → host 构建 → 测试（含覆盖率）→ tarball 核对 → check:post（覆盖率、装配）
+pnpm run check:ci  # 同一条链去掉末尾 check:post —— CI 跑的就是这条；装配证据要真起宿主（721M），由本地 record --live 现取现写
 ```
 
-- 覆盖率统计 `host.ts`、`lib/**`、`src/ui-messages.ts` 和 `src/remote.ts`，四项阈值 100%。字典是纯数据、`test/client-card.test.ts` 不用浏览器就能跑满它，算进统计范围才能让阈值真的管住它；`client-entry.ts` 不算进来——它的主要内容是界面渲染，需要 DOM 环境才能测，本包刻意不引 `react-dom` 和 `jsdom`，整个算进来会让阈值一直不通过。
+- 覆盖率由 `coverage` 门按四项指标要求 100%，统计面是仓内全部非测试 TypeScript 源码，客户端那一半也在内。`src/client-entry.ts` 由本仓既有的 happy-dom 客户端用例覆盖（`happy-dom` 是 devDependency），没有手工排除的源文件。
 - `test/publish-manifest.test.ts` 钉住发布形态：入口可解析、`@deepseek-ai/*` 不进 `dependencies`、产物内容里没有日期和本机路径，注释与文档也一起被它扫描。`test/dist-size.test.ts` 核对两个产物的体积上限；`check:pack` 对 `pnpm pack` 的真实 tarball 做核对。
 
 ## 反馈

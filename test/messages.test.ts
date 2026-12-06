@@ -8,7 +8,9 @@ import assert from "node:assert/strict";
 import { MESSAGES, renderTemplate } from "../lib/messages.ts";
 
 /** 两语文典按 string 面取值（interface 无隐式索引签名，测试里一次性投影）。 */
+// type-escape: 两语文典是有具名键的 interface，没有隐式索引签名；测试要按 string 面遍历
 const zh = MESSAGES.zh as unknown as Record<string, string>;
+// type-escape: 英文语典同形：具名键 interface 没有索引签名，按 string 面投影才能逐键比较
 const en = MESSAGES.en as unknown as Record<string, string>;
 const keys = Object.keys(MESSAGES.zh);
 

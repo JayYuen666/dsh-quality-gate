@@ -7,7 +7,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { tmpdir } from "node:os";
 
 import path from "node:path";
-import plugin, { QualityGateRemoteService, gateToolUnavailable, shellArg } from "../host.ts";
+import plugin, {
+  QualityGateRemoteService,
+  gateToolUnavailable,
+  releaseGateSession,
+  shellArg,
+} from "../host.ts";
 import { Context } from "@deepseek-ai/cordis";
 // 0.1.7 隐式注册共用的测试替身：Config 引用、逐字段默认值、宿主 volatileForm 的复刻。
 import {
@@ -359,6 +364,7 @@ function createMockCtx(): MockCtx {
     // 镜像 cordis ctx.get：按属性名取服务，缺失返回 undefined（delete ctx.shell 即模拟无 shell 环境）。
     // 必须实现——host.ts 的 getShell() 只走 ctx.get，mock 少了它会把所有门禁都误判成通过。
     get(name) {
+      // type-escape: mock ctx 镜像 cordis 的下标取服务语义，公开类型比它窄
       return (ctx as unknown as Record<string, unknown>)[name];
     },
     effect(fn) {
@@ -538,6 +544,28 @@ async function collectWarns(run: () => Promise<void>): Promise<string[]> {
 function skipWarnCount(lines: string[]): number {
   return lines.filter((line) => line.includes(MEMORY_SKIP_WARN_TEXT)).length;
 }
+
+describe("会话级活跃计数", () => {
+  it("同一会话的并发批次逐次释放，最后一个才移除", () => {
+    const rt = { activeGateSessions: new Map([["s1", 2]]) } as never;
+    releaseGateSession(rt, "s1");
+    assert.equal(
+      (rt as { activeGateSessions: Map<string, number> }).activeGateSessions.get("s1"),
+      1,
+    );
+    releaseGateSession(rt, "s1");
+    assert.equal(
+      (rt as { activeGateSessions: Map<string, number> }).activeGateSessions.has("s1"),
+      false,
+    );
+    // 入口未登记就走到释放（异常路径）也不能把 -1 留在表里。
+    releaseGateSession(rt, "missing");
+    assert.equal(
+      (rt as { activeGateSessions: Map<string, number> }).activeGateSessions.has("missing"),
+      false,
+    );
+  });
+});
 
 describe("quality-gate host 接线", () => {
   let ctx: MockCtx;
@@ -1296,6 +1324,7 @@ describe("quality-gate host 接线", () => {
       // 设置值必须仍然指向 noShell.value（enabled=true），否则这条测试会因为"门禁被
       // enabled=false 挡掉"而误判通过，而不是因为"没有 shell"。
       plugin.apply(noShell as never, refsOf(noShell.value) as never);
+      // type-escape: 刻意删掉 shell 模拟无 shell 宿主，类型面上 shell 是必填服务
       delete (noShell as unknown as Record<string, unknown>)["shell"];
       const handler = noShell.handlers["agent/turn-stopping"]!;
       const events = [
@@ -1408,6 +1437,7 @@ describe("quality-gate host 接线", () => {
   });
 
   it("子命令缺失（cargo audit / composer audit）按工具缺失，不按代码失败", () => {
+    // type-escape: 执行结果由宿主运行时拼出，公开类型字段更多；夹具只写分类判据真正读的那几项
     const result = {
       exitCode: 101,
       stdout: { text: "", truncated: false },
@@ -1884,7 +1914,23 @@ describe("quality-gate: pnpm check script 探测", () => {
     ctx.handlers["agent/turn-stopping"]!({ agent: agentFor(gateEvt(ws)), turn: 1 });
     await sleep(20);
     assert.equal(ctx.shellCommands.length, 1);
-    assert.equal(ctx.shellCommands[0]?.command, "pnpm check");
+    assert.equal(ctx.shellCommands[0]?.command, "pnpm --config.verify-deps-before-run=false check");
+  });
+
+  // 这一条与上一条件的是同一件事的两面：上一条钉「check script 仍然被发出去」，
+  // 这一条钉「发出去的形态不许触发自动安装」。期望值独立写死成字面串，不从实现派生——
+  // 旗标拼错位置（排到脚本名之后）在 pnpm 里不报错、只是不生效，只有逐字比对能发现。
+  it("pnpm 门禁命令一律带 --config.verify-deps-before-run=false，且排在子命令之前", async () => {
+    ctx.gateExitCode = 1;
+    const ws = makeWsProject("noinstall", { checkScript: true });
+    ctx.handlers["agent/turn-stopping"]!({ agent: agentFor(gateEvt(ws)), turn: 1 });
+    await sleep(20);
+    const command = ctx.shellCommands[0]?.command ?? "";
+    assert.equal(command, "pnpm --config.verify-deps-before-run=false check");
+    assert.ok(
+      command.indexOf("--config.verify-deps-before-run=false") < command.indexOf("check"),
+      "旗标必须排在子命令之前：pnpm 的 --config.* 写在脚本名后面不生效，而且不会提示",
+    );
   });
 
   it("scripts 值为空字符串 → 不算声明了 check（也不退化为 tsc）", async () => {
@@ -1973,7 +2019,7 @@ describe("quality-gate: securityAudit 不参与根选择", () => {
     const [run] = ctx.shellCommands;
     assert.ok(run, "外层声明的 check 不能被内层的扫描条目顶掉");
     assert.equal(run.workdir, outer, "应升级到真正有 check 的 workspace 根");
-    assert.match(run.command, /pnpm check/u);
+    assert.match(run.command, /pnpm --config\.verify-deps-before-run=false check/u);
     assert.doesNotMatch(run.command, /pnpm audit/u);
   });
 });
@@ -2204,6 +2250,7 @@ describe("quality-gate 0.1.7 隐式注册验收", () => {
   });
 
   it("volatileForm(Config) 的字段集恰为八项可编辑字段", () => {
+    // type-escape: plugin.Config 的类型面看不到 schemastery 的 dict，这里按运行期形状读 volatile 字段
     const form = volatileFormOf(plugin.Config as unknown as SchemaNode);
     assert.ok(form !== null, "没有任何 volatile 字段 → 宿主 describe() 整条跳过本条目");
     assert.deepEqual(form.toSorted(), EDITABLE, "投影字段集与设置卡预期可编辑项不一致");
@@ -3421,6 +3468,7 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
   });
 
   it("subagents / agents 形状不符时逐级退场，不抛错", async () => {
+    // type-escape: subagents/agents 刻意挂成非对象，验证逐级退场；类型面要求它们是服务对象
     const mutable = ctx as unknown as Record<string, unknown>;
     mutable["subagents"] = 42;
     mutable["agents"] = 42;
@@ -3605,9 +3653,13 @@ describe("quality-gate: 环境性失败与回合归属", () => {
     writeFileSync(path.join(project, PNPM_LOCK_NAME), PNPM_LOCK_BODY);
     ctx.handlers["agent/turn-stopping"]!({ agent: agentInto(ctx, project), turn: 1 });
     await sleep(20);
-    const audits = ctx.shellCommands.filter((entry) => entry.command.includes("pnpm audit"));
+    // 匹配「pnpm … audit」而不是字面 "pnpm audit"：命令里要夹 --config.verify-deps-before-run=false。
+    const audits = ctx.shellCommands.filter((entry) => /^pnpm .*\baudit\b/u.test(entry.command));
     assert.equal(audits.length, 1, JSON.stringify(ctx.shellCommands));
-    assert.match(audits[0]!.command, /^pnpm audit --audit-level=high --prod$/u);
+    assert.match(
+      audits[0]!.command,
+      /^pnpm --config\.verify-deps-before-run=false audit --audit-level=high --prod$/u,
+    );
   });
 
   it("tsconfig 带 references → 不再发明包级 tsc（避免必然 TS6305）", async () => {
@@ -3666,7 +3718,10 @@ describe("quality-gate: 环境性失败与回合归属", () => {
     ctx.handlers["agent/turn-stopping"]!({ agent: agentFor(gateEvt(project)), turn: 1 });
     await sleep(20);
     assert.equal(ctx.shellCommands.length, 1);
-    assert.match(ctx.shellCommands[0]?.command ?? "", /pnpm run check:all/u);
+    assert.match(
+      ctx.shellCommands[0]?.command ?? "",
+      /pnpm --config\.verify-deps-before-run=false run check:all/u,
+    );
   });
 });
 
@@ -3691,6 +3746,7 @@ describe("quality-gate: 边界信息的缺省形态", () => {
     // 宿主契约是对象；这里刻意返回非对象，验证窄视图把它当成"读不到"而不是抛错。
     ctx.agents = {
       list: () => [],
+      // type-escape: turnBoundaryOf 刻意返回数字，触达非对象回落的防御分支
       turnBoundaryOf: (() => 42) as unknown as () => undefined,
     };
     ctx.gateExitCode = 1;
@@ -3721,6 +3777,7 @@ describe("quality-gate: 边界信息的缺省形态", () => {
     const seen: (AbortSignal | undefined)[] = [];
     ctx.agents = { list: () => [{ id: "s-child", status: "idle" }] };
     // subagents 走 ctx.get 的属性分支（createMockCtx 没有类型化字段，这里按运行期形状挂上）
+    // type-escape: subagents 走 ctx.get 的属性分支，mock 上没有与之对应的类型化字段
     (ctx as unknown as Record<string, unknown>)["subagents"] = {
       listDescendants: async () => [{ kind: "child", id: "s-child", label: "researcher" }],
     };
@@ -3781,6 +3838,7 @@ function gateRuntimeFor(ctx: MockCtx, enabled = true): never {
     memoryNotice: { warned: false, log },
     gateAbort: new AbortController(),
     inFlightGates: new Set(),
+    activeGateSessions: new Map(),
     shellWarned: false,
     queryMissingWarned: false,
     queryReadWarned: false,
@@ -3858,6 +3916,7 @@ describe("右键立即跑门禁", () => {
       session: { ...agentFor([]).session, header: { cwd: project } },
     };
     ctx.agents = { list: () => [], get: () => agent } as never;
+    // type-escape: gateRuntimeFor 交回的内部运行期状态不在公开类型里，测试要预置一条在跑的门禁
     const runtime = gateRuntimeFor(ctx) as unknown as {
       readonly activeGateRoots: Map<string, number>;
     };
@@ -3975,6 +4034,7 @@ describe("右键立即跑门禁", () => {
       session: { ...agentFor([]).session, header: { cwd: sub } },
     };
     ctx.agents = { list: () => [], get: () => agent } as never;
+    // type-escape: 同一运行期状态的 inFlightGates 也不在公开类型里，要断言批次结束后它被清空
     const runtime = gateRuntimeFor(ctx) as unknown as {
       readonly inFlightGates: Set<unknown>;
     };

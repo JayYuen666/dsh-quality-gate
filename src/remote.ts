@@ -89,6 +89,8 @@ export interface GateResultRow {
 export interface QualityGateState {
   readonly sessionId: string;
   readonly rows: readonly GateResultRow[];
+  /** 该会话此刻是否有门禁批次在跑：会话岛的 activity source 只读这一位。 */
+  readonly running: boolean;
 }
 
 export interface QualityGateReader {
@@ -175,7 +177,8 @@ function stateOf(value: unknown, sessionId: string): QualityGateState {
           return parsed === undefined ? [] : [parsed];
         })
       : [];
-  return { sessionId, rows };
+  const running = isRecord(value) && value["running"] === true;
+  return { sessionId, rows, running };
 }
 
 function buildReader(ctx: RemoteHost, remote: RemoteMounter): QualityGateReader {

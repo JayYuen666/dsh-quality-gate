@@ -8,6 +8,7 @@ import type { EditLedgerState } from "../lib/edit-ledger.ts";
 
 /** 一条 tool/call 事件。参数按原始 JSON 字符串给出（和模型实际产出的写法一致）。 */
 function callEvent(seq: number, name: string, args: unknown, callId?: string): SessionEvent {
+  // type-escape: tool/call 的判别联合字段很多，夹具只填投影会读的几条，逐个照抄会把夹具写成类型练习
   return {
     type: "tool/call",
     seq,
@@ -28,6 +29,7 @@ function resultEvent(
   isError: boolean,
   error?: { readonly name: string; readonly code: string },
 ): SessionEvent {
+  // type-escape: tool/result 的官方载荷更宽，夹具只实现投影消费的字段（isError 在 message 内、失败身份在 data 顶层）
   return {
     type: "tool/result",
     seq,
@@ -181,12 +183,14 @@ describe("编辑台账投影", () => {
   });
 
   it("init 用 header.cwd 作为初始目录；workspace-root/change 只在给出非空字符串时移动", () => {
+    // type-escape: 投影 init 的入参是宿主 header 的窄视图，本用例只关心 cwd 一项
     let state = editLedgerProjection.init({
       cwd: "/w",
     } as unknown as Parameters<typeof editLedgerProjection.init>[0]);
     assert.equal(state.cwd, "/w");
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- 这个构造器只在当前用例里描述 workspace-root/change 的形状，外提会让它的语义离用例太远
     const workspace = (seq: number, data: unknown): SessionEvent =>
+      // type-escape: 刻意伪造畸形 workspace 载荷（null、空串、数字）以触达类型收窄的否定分支
       ({ type: "workspace-root/change", seq, time: seq, data }) as unknown as SessionEvent;
     for (const bad of [null, { cwd: "" }, { cwd: 42 }]) {
       state = editLedgerProjection.apply(state, workspace(1, bad));

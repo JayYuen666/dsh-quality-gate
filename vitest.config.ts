@@ -1,15 +1,19 @@
 import { definePackageConfig } from "@jayyuen66/dsh-plugin-shared/config/vitest.base";
 
+/** 真实软链目录（/var 与 /private/var）的归一用例只在 darwin 上成立。 */
+const DARWIN_REALPATH_SUITE = process.platform === "darwin";
+
 // 公共部分（test.include / environment / testTimeout / provider / exclude / reporter /
-// reportsDirectory / 四项 100% 阈值）只有一个来源，在 shared/config/vitest.base.ts；这里只留本包的差异。
+// reportsDirectory / 覆盖率目标集与运行标记）只有一个来源，在 shared/config/vitest.base.ts；这里只留本包的差异。
 export default definePackageConfig({
-  // 覆盖率统计范围收 host.ts + lib/** + src/ui-messages.ts + src/remote.ts：ui-messages 是一份纯字典，client-card.test.ts
-  // 不用浏览器就能覆盖它，算进统计范围可以让 100% 阈值真的管住这份字典（新增键没测到就直接报错）；
-  // src/client-entry.ts 不算进来——它的主要内容是界面渲染，需要 DOM 环境才能测，本包不引
-  // react-dom/jsdom，整个算进来会让阈值一直不通过。这个统计范围在两份 README 的覆盖率小节里
-  // 对外写明。
+  // coverageInclude 只是强调项：shared 会把仓内全部非测试 TS 追加进目标集，coverage 门再按目标集
+  // 逐文件要求四项 100%。src/client-entry.ts 同样在目标集里，由 happy-dom 客户端用例覆盖；
+  // 没有手工排除的源文件。两份 README 的覆盖率小节与此同口径。
   coverageInclude: ["host.ts", "lib/**/*.ts", "src/ui-messages.ts", "src/remote.ts"],
   test: {
     setupFiles: ["test/setup-logs.ts"],
+    // 平台条件只在配置层表达：非 darwin 上 mkdtemp 造不出「目录路径与真实路径不同」的软链前提，
+    // 该目录整棵不收集，测试正文里不再有平台条件。
+    ...(DARWIN_REALPATH_SUITE ? {} : { exclude: ["test/platform/darwin/**"] }),
   },
 });

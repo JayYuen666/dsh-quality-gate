@@ -57,7 +57,7 @@ function declaredScriptsOf(
     }
   } catch {
     // 读不到或 JSON 不合法：如实留 undefined，让 gate-detect 走"宁可不给门禁命令"的保守做法
-    names = undefined;
+    return undefined as readonly string[] | undefined;
   }
   return names;
 }
@@ -86,7 +86,7 @@ function ruffConfiguredOf(root: string): boolean | undefined {
     const text = readFileSync(path.join(root, PYPROJECT_MANIFEST), "utf8");
     configured = RUFF_SECTION.test(text);
   } catch {
-    configured = undefined;
+    return undefined as boolean | undefined;
   }
   return configured;
 }
@@ -106,7 +106,7 @@ function readIfPresent(file: string): string | undefined {
   try {
     text = readFileSync(file, "utf8");
   } catch {
-    text = undefined;
+    return undefined as string | undefined;
   }
   return text;
 }
@@ -259,7 +259,7 @@ function tsconfigReferencesOf(root: string): boolean | undefined {
           isRecord(entry) && typeof entry["path"] === "string" && entry["path"].length > 0,
       );
   } catch {
-    references = undefined;
+    return undefined as boolean | undefined;
   }
   return references;
 }
@@ -273,7 +273,7 @@ function mavenVerifyConfiguredOf(root: string): boolean | undefined {
   try {
     configured = MAVEN_QUALITY_PLUGIN.test(readFileSync(path.join(root, "pom.xml"), "utf8"));
   } catch {
-    configured = undefined;
+    return undefined as boolean | undefined;
   }
   return configured;
 }
@@ -368,7 +368,7 @@ function makeTargetsOf(root: string): readonly string[] | undefined {
     // C/C++ 格式门禁永远不可达。
     targets = Array.from(text.matchAll(MAKE_TARGET), (match) => String(match.groups?.["name"]));
   } catch {
-    targets = undefined;
+    return undefined as readonly string[] | undefined;
   }
   return targets;
 }
@@ -379,7 +379,7 @@ function rakeTargetsOf(root: string): readonly string[] | undefined {
     const text = readFileSync(path.join(root, "Rakefile"), "utf8");
     targets = Array.from(text.matchAll(RAKE_TASK), (match) => String(match.groups?.["name"]));
   } catch {
-    targets = undefined;
+    return undefined as readonly string[] | undefined;
   }
   return targets;
 }

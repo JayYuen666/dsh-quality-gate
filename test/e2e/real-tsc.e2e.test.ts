@@ -33,6 +33,7 @@ async function boot(): Promise<Rig> {
     const spillDir = path.join(dir, ".spill");
     // 结构投影而不是类实例断言：ctx.subprocess 是运行时注入的服务对象，不是 new 出来的
     // LocalSubprocessRuntime 实例；按"本用例要写的那一个字段"声明形状，避免伪装成类实例。
+    // type-escape: ctx.subprocess 是运行期注入的服务对象而非类实例，类型面上没有 internals 这一段
     (ctx.subprocess as unknown as { internals: { spillDir: string } }).internals = { spillDir };
     await ctx.plugin(LocalBashExecutor, { timeoutMs: 60_000, graceMs: 300 });
     return { ctx, dir };
@@ -59,6 +60,7 @@ async function makeProject(root: string, broken: boolean): Promise<void> {
 
 /** 用官方执行器真跑一条命令，取回退出码（分类所用的数据来源）。 */
 async function runIn(ctx: Context, command: string, workdir: string): Promise<number> {
+  // type-escape: ctx.shell 由运行时注入，测试只声明它调到的 resolve/execute，复杂泛型签名与被测判据无关
   const shell = ctx.shell as unknown as {
     resolve: (request: { command: string; workdir: string }) => unknown;
     execute: (spec: unknown) => Promise<{ result: () => Promise<{ exitCode: number }> }>;

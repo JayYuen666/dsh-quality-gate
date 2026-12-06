@@ -56,8 +56,8 @@ export async function pushGateFeedback(
   let parsed: URL;
   try {
     parsed = new URL(base);
-  } catch {
-    throw new Error("投递目标不完整：url 不是合法的 http(s) 地址");
+  } catch (error) {
+    throw new Error("投递目标不完整：url 不是合法的 http(s) 地址", { cause: error });
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error(`投递目标不完整：不支持的协议 ${parsed.protocol}`);

@@ -5,6 +5,7 @@
 
 import { createElement, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { ACTIVITY_SOURCE_ID, PANEL_REFRESH_MS, gateActivitySource } from "./activity.js";
 import type { Context } from "@deepseek-ai/cordis";
 import type { BuiltInLocaleId } from "@deepseek-ai/dsh-client-locale/client";
 import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
@@ -23,6 +24,7 @@ import type { ConfigForm, ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-
 // （见下面 CardSnapshot）。lint 的 `require-module-specifiers` 禁止空的 import specifier，
 // 正合本意——载入官方契约就该同时*用上*它。
 import type { ConfigPageForm } from "@deepseek-ai/dsh-client-ui-plugin-manager/client";
+import type { SessionActivities } from "@deepseek-ai/dsh-client-ui-session-panel/client";
 import { z } from "zod";
 import {
   CardForm,
@@ -39,7 +41,6 @@ import {
   diffTouched,
   formValueEquals,
   isRecord,
-  numberBoundsOf,
   splitHint,
   useCardDraft,
 } from "@jayyuen66/dsh-plugin-shared/client";
@@ -103,11 +104,16 @@ interface CardSnapshot extends Pick<ConfigPageForm["state"], "status" | "writabl
  * 与卡片输入框都从这里取。zod 4.6 的 `.minValue`/`.maxValue` 直接读出设置好的边界，
  * `NumberField` 的 `min/max` 因此不再另抄一份数字。
  */
-const MAX_INJECTS_VALUE = z.int().min(1).max(5);
-const GATE_BUDGET_MS_VALUE = z.int().min(10_000).max(600_000);
+const MAX_INJECTS_MIN = 1;
+const MAX_INJECTS_MAX = 5;
+const GATE_BUDGET_MIN_MS = 10_000;
+const GATE_BUDGET_MAX_MS = 600_000;
 
-const MAX_INJECTS_BOUNDS = numberBoundsOf(MAX_INJECTS_VALUE);
-const GATE_BUDGET_MS_BOUNDS = numberBoundsOf(GATE_BUDGET_MS_VALUE);
+const MAX_INJECTS_VALUE = z.int().min(MAX_INJECTS_MIN).max(MAX_INJECTS_MAX);
+const GATE_BUDGET_MS_VALUE = z.int().min(GATE_BUDGET_MIN_MS).max(GATE_BUDGET_MAX_MS);
+
+const MAX_INJECTS_BOUNDS = { min: MAX_INJECTS_MIN, max: MAX_INJECTS_MAX };
+const GATE_BUDGET_MS_BOUNDS = { min: GATE_BUDGET_MIN_MS, max: GATE_BUDGET_MAX_MS };
 
 /** 两个数值 schema 对外的形式：测试用 `.minValue`/`.maxValue` 和 `z.toJSONSchema` 核对边界。 */
 export const CARD_NUMBER_SCHEMAS = {
@@ -120,15 +126,8 @@ export const CARD_NUMBER_SCHEMAS = {
  *  TypeError，历史实测记录在 test/client-zod-surface.test.ts 的头注释里）。
  *  这里用 `numberBoundsOf` 取到的边界自己判，不依赖 zod 的方法——否则单仓测试全部通过，
  *  真宿主里槽位崩溃、设置表单没有提示地消失。 */
-function inBounds(
-  bounds: { readonly min?: number; readonly max?: number },
-  value: number,
-): boolean {
-  return (
-    Number.isInteger(value) &&
-    (bounds.min ?? Number.NEGATIVE_INFINITY) <= value &&
-    value <= (bounds.max ?? Number.POSITIVE_INFINITY)
-  );
+function inBounds(bounds: { readonly min: number; readonly max: number }, value: number): boolean {
+  return Number.isInteger(value) && bounds.min <= value && value <= bounds.max;
 }
 
 /** 可选整数：超出范围、小数、非有限值转成 undefined，只丢掉那一格，不影响整份快照。
@@ -182,18 +181,7 @@ const CARD_VALUES = z.object({
 });
 export type CardValues = z.infer<typeof CARD_VALUES>;
 type CardField = keyof CardValues;
-/** 草稿仍然按普通的 string 读：`TextField` 没有"输入无效"这个状态，正在输入的半截地址不会被
- *  立刻变成空串；提交时由 `writeTouched` 用同一份凭据地址判断拦下，不合规的地址不会写进设置。 */
-const CARD_FIELD_SCHEMAS: { readonly [Field in CardField]: z.ZodType<CardValues[Field]> } = {
-  enabled: optionalBoolean,
-  maxInjectsPerTurn: MAX_INJECTS_SCHEMA,
-  gateBudgetMs: GATE_BUDGET_MS_SCHEMA,
-  memoryFeedback: optionalBoolean,
-  memoryGatewayUrl: optionalString,
-  memoryGatewayKeyRef: optionalString,
-  pnpmScripts: optionalString,
-  securityAudit: optionalBoolean,
-};
+type CardDraftValues = { [Field in CardField]-?: CardValues[Field] };
 
 /** 读取快照里的值：逐字段解析，不合适的形状与超出范围的值只丢掉那一格，其余字段照常渲染。
  *  整份只做一次 `safeParse` 的话，一个不合法的 URL 会把 enabled 和两个数字字段一起清空。 */
@@ -290,6 +278,7 @@ async function writeTouched(channels: SaveChannels): Promise<void> {
       return next;
     });
   } catch (error) {
+    // gates-allow: 写失败已经把原因显示在 UI 上（setSaveError），这里没有可返回的结果
     console.error("[quality-gate] save write failed:", error);
     setBusy(false);
     setSaveError(
@@ -304,7 +293,10 @@ interface SectionInputs {
   writable: boolean;
   /** 渲染时用的值：touched 优先，没有就用快照里的值。 */
   eff: <Field extends CardField>(field: Field) => CardValues[Field];
-  setField: (field: CardField, value: unknown) => void;
+  setField: <Field extends CardField>(
+    field: Field,
+    value: CardDraftValues[Field] | undefined,
+  ) => void;
   /** 保存/撤销后自增一次，把数字框里的越界草稿清回已提交值：父值没变时组件内
    *  「保留输入中的草稿」那一支会把非法值一直留在框里。 */
   resetToken: number;
@@ -319,8 +311,8 @@ function buildGateSection(props: SectionInputs): ReactNode {
   const maxInjects = eff("maxInjectsPerTurn");
   const budgetMs = eff("gateBudgetMs");
   const budgetSeconds = budgetMs === undefined ? undefined : budgetMs / 1000;
-  const budgetMinSeconds = (GATE_BUDGET_MS_BOUNDS.min ?? 0) / 1000;
-  const budgetMaxSeconds = (GATE_BUDGET_MS_BOUNDS.max ?? 0) / 1000;
+  const budgetMinSeconds = GATE_BUDGET_MS_BOUNDS.min / 1000;
+  const budgetMaxSeconds = GATE_BUDGET_MS_BOUNDS.max / 1000;
   const injects = createElement(NumberField, {
     label: t("injectsLabel"),
     ...splitHint(t("injectsHint")),
@@ -474,22 +466,16 @@ function DgCard(props: {
   // 保存条的状态：touched = 用户改过的字段（值是 undefined 表示恢复默认，走 unset）
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { touched, setTouched, setField, discard, invalid, dirtyKeys, pendingCount } = useCardDraft(
-    value,
-    {
+  const { touched, setTouched, setField, discard, invalid, dirtyKeys, pendingCount } =
+    useCardDraft<CardDraftValues>(value, {
       onDiscard: () => {
         setSaveError(null);
       },
-    },
-  );
-  /** 渲染时用的值：touched 优先（经过 zod 收窄），没动过的字段实时跟随外部快照。 */
-  const eff = <Field extends CardField>(field: Field): CardValues[Field] => {
-    if (!Object.hasOwn(touched, field)) {
-      return value[field];
-    }
-    const parsedTouched = CARD_FIELD_SCHEMAS[field].safeParse(touched[field]);
-    return parsedTouched.success ? parsedTouched.data : undefined;
-  };
+    });
+  /** 渲染时用的值：touched 优先，没动过的字段实时跟随外部快照。
+   *  touched 的写入口只有本组件的类型化 setField，值已在写入时收窄，不再重复跑一遍 schema。 */
+  const eff = <Field extends CardField>(field: Field): CardValues[Field] =>
+    Object.hasOwn(touched, field) ? touched[field] : value[field];
   // 越界字段集 / 重置信号：越界草稿压根不进 touched（`NumberField` 对它不调 `onChange`），
   // 不单独记就与「草稿为空」在保存条上同形 —— 用户点保存，别的字段写出去、这一格静默丢掉。
   const { blocked, resetToken, reportInvalid } = invalid;
@@ -665,9 +651,6 @@ function annotationsOf(state: {
 /** 注解刷新间隔：diff 视图打开期间有新门禁结果时，旧失败必须能消失、新诊断必须能出现。 */
 const ANNOTATION_REFRESH_MS = 5000;
 
-/** 侧栏轮询间隔：门禁结果在回合结束时才落盘，只读一次会永远停在打开面板那一刻。 */
-const PANEL_REFRESH_MS = 5000;
-
 /** 把注解表折叠成可比较的串：每 5 秒重读一次时，用它判断"内容有没有变"。 */
 function annotationDigest(map: ReadonlyMap<string, readonly ForgeAnnotationLike[]>): string {
   const lines: string[] = [];
@@ -728,6 +711,7 @@ class GateAnnotations implements ForgeAnnotationObservable {
         this.notifyAll();
       }
     } catch {
+      // gates-allow: 读失败清掉旧注解后走完 finally；这是 UI 降级路径，没有可返回的结果
       // 读失败必须把旧注解清掉：否则一次网关抖动会把上一轮失败永久挂在 diff 上。
       // 已经是空表时不再通知：同一场故障每 5 秒重绘一次没有意义。
       if (this.snapshot.size > 0) {
@@ -810,6 +794,7 @@ function QgPanelSection(props: {
           setLatest(row);
         }
       } catch {
+        // gates-allow: 读失败与"没有结果"在界面上同形；轮询回调没有可返回的结果
         // 读失败（网关没挂上/会话还没结果）与"没有结果"在界面上同形：都不该让侧栏报错。
       }
     };
@@ -851,6 +836,10 @@ function QgPanelSection(props: {
 
 export interface ClientCtx {
   effect: Context["effect"];
+  /** 官方的 cordis 服务注入：`inject` 数组声明依赖，回调在服务就绪后执行。 */
+  inject: Context["inject"];
+  /** 会话岛的活动服务（由 ui-session-panel 提供）。 */
+  sessionActivities: SessionActivities;
   /** 官方的反射接口：远端读面经 `get("remote")` 取，不建立 inject 依赖（缺席只少一栏）。 */
   get: Context["get"];
   slots: Pick<SlotRegistry, "inject" | "register">;
@@ -878,8 +867,8 @@ function cardStore(scope: EntryForm): {
   // 会互相顶掉缓存，useSyncExternalStore 每次都拿到新引用 → 无限重渲染。官方也承诺
   // 快照引用在下一次变更前保持不变，所以直接比较引用是成立的。
   let cachedSnap: ConfigFormSnapshot<Record<string, unknown>> | null = null;
-  let cachedView: CardSnapshot | null = null;
   const EMPTY_SNAPSHOT: CardSnapshot = { status: "loading", writable: false, value: {} };
+  let cachedView: CardSnapshot = EMPTY_SNAPSHOT;
   return {
     getSnapshot(): CardSnapshot {
       const snap = scope.getSnapshot();
@@ -892,7 +881,7 @@ function cardStore(scope: EntryForm): {
           value: snap.value ?? {},
         };
       }
-      return cachedView ?? EMPTY_SNAPSHOT;
+      return cachedView;
     },
     subscribe(listener) {
       return scope.subscribe(listener);
@@ -900,7 +889,31 @@ function cardStore(scope: EntryForm): {
   };
 }
 
-const inject = ["slots", "configForms", "locale"];
+const inject = ["slots", "configForms", "locale", "sessionActivities"];
+
+/** 16px 门禁 glyph：与 icon.svg 同形的对勾 + 两侧竖线，颜色随主题（currentColor）。 */
+function GateActivityIcon(): ReactNode {
+  return createElement(
+    "svg",
+    {
+      width: 16,
+      height: 16,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 2,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      "aria-hidden": true,
+    },
+    // oxlint-disable-next-line eslint/id-length -- SVG path 的 d 是规范属性名
+    createElement("path", { d: "M4 3v18" }),
+    // oxlint-disable-next-line eslint/id-length -- SVG path 的 d 是规范属性名
+    createElement("path", { d: "M20 3v18" }),
+    // oxlint-disable-next-line eslint/id-length -- SVG path 的 d 是规范属性名
+    createElement("path", { d: "m8 12 3 3 6-6" }),
+  );
+}
 
 function apply(ctx: ClientCtx): void {
   // 本包的共享表单：条目 id == profile/cordis.patch.yml 里的裸 id `quality-gate`
@@ -933,6 +946,17 @@ function apply(ctx: ClientCtx): void {
   }
   ctx.effect(() => ctx.locale.register(NS, UI_MESSAGES), "quality-gate-card: locale dictionaries");
   const t = ctx.locale.bind(NS);
+  if (reader !== undefined) {
+    ctx.inject(["sessionActivities"], (activityScope) => {
+      activityScope.effect(
+        () =>
+          activityScope.sessionActivities.registerSource(
+            gateActivitySource(reader, () => t("gateSection")),
+          ),
+        "quality-gate: activity source",
+      );
+    });
+  }
   const menus: unknown = ctx.get("contextMenus", false);
   if (isSessionMenus(menus) && reader !== undefined) {
     ctx.effect(
@@ -979,6 +1003,15 @@ function apply(ctx: ClientCtx): void {
       QgPanelSection,
     ),
   );
+  ctx.slots.inject("conversation.session.panel.activity.icon", () =>
+    ctx.slots.register(
+      {
+        name: "conversation.session.panel.activity.icon",
+        key: ACTIVITY_SOURCE_ID,
+      },
+      GateActivityIcon,
+    ),
+  );
   ctx.slots.inject("plugins.bundle.config", () => {
     const unregister = ctx.slots.register(
       {
@@ -1017,6 +1050,6 @@ function apply(ctx: ClientCtx): void {
   });
 }
 
-// writeTouched 也一并导出：验证"保存期间继续编辑不会丢"的用例要直接调用它（界面渲染不计入覆盖率，
-// 但这段纯异步逻辑不值得为它单独起一套 DOM——调用方式见 test/client-save-during-edit.test.ts）。
+// writeTouched 也一并导出：验证"保存期间继续编辑不会丢"的用例要直接调用它（界面渲染交给 DOM 用例，
+// 这段纯异步逻辑不再单独起一套 DOM——调用方式见 test/client-save-during-edit.test.ts）。
 export { inject, apply, writeTouched };

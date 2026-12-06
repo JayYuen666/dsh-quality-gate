@@ -52,7 +52,9 @@ describe("发送凭据时对地址的判断", () => {
     assert.equal(isCredentialSafeUrl("HTTPS://gateway.example"), true);
     assert.equal(isCredentialSafeUrl("HTTP://localhost:8420"), true);
     // 运行期入参可能来自 env/配置（类型检查管不到）：null/undefined 按不合法处理。
+    // type-escape: 入参可能来自 env 或配置，null 过得了 tsc 却到得了函数，必须按不合法处理
     assert.equal(isCredentialSafeUrl(null as unknown as string), false);
+    // type-escape: 同上的 undefined 一路：运行期可能给到非字符串，函数不得抛
     assert.equal(isCredentialSafeUrl(undefined as unknown as string), false);
   });
 

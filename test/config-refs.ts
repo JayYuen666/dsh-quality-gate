@@ -34,6 +34,7 @@ export interface DescribeRow {
 
 /** 导出 Config schema 的 dict（字段名和元数据都来自宿主实际读取的那一份）。 */
 export function configDict(): Record<string, SchemaNode> {
+  // type-escape: 宿主交来的 Config 是 schemastery object 节点，公开类型看不到 dict；读不到时下一条断言会点名失败
   const { dict } = plugin.Config as unknown as SchemaNode;
   // 不能写 `?? {}`：拿不到 dict 时所有字段断言会对着一个空集合走空（"一个字段都没有"和"读不到"看不出区别）。
   assert.ok(dict !== undefined, "导出 Config schema 不是带 dict 的 object 节点：读不到字段列表");
@@ -73,6 +74,7 @@ export function refsOf(value: Record<string, unknown>): Record<string, unknown> 
  *  而这个替身存在的意义正是"两边的做法不一致时要报错"。ctx 仍然只能做强行转换——宿主的 Context
  *  接口太大，在测试里完整复刻等于把宿主的类型抄一遍。 */
 export function applyGate(ctx: unknown, value: Record<string, unknown>): void {
+  // type-escape: 宿主 Context 接口过大，测试完整复刻等于抄一遍；这里只投影出 apply 真正消费的 ConfigShape
   plugin.apply(ctx as never, refsOf(value) as unknown as ConfigShape);
 }
 

@@ -20,8 +20,10 @@ function row(at: number, session: string): GateResultRow {
 describe("会话侧栏读面", () => {
   it("按 sessionId 交出该会话的行；缺失或形状不对时交空表", () => {
     const results = new Map<string, GateResultRow[]>([["s-a", [row(1, "a")]]]);
+    // type-escape: 远端服务只读 recentResults 一项，其余字段由宿主运行期注入
     const service = new QualityGateRemoteService(new Context(), {
       recentResults: results,
+      activeGateSessions: new Map(),
     } as unknown as RuntimeOf);
     assert.deepEqual(service.state({ sessionId: "s-a" }).rows, [row(1, "a")]);
     assert.deepEqual(service.state({ sessionId: "s-missing" }).rows, []);
@@ -38,10 +40,12 @@ describe("会话侧栏读面", () => {
       ["b", rowsB],
       ["c", []],
     ]);
+    // type-escape: 同一替身形状：只给读面用到的 recentResults，公开类型带整套依赖
     const service = new QualityGateRemoteService(new Context(), {
       recentResults: results,
     } as unknown as RuntimeOf);
     assert.equal(service.latest().row, rowsA[0], "仍取全局最新（b 的最后一行时间更早）");
+    // type-escape: 空表替身同样只需要 recentResults，其余运行期字段与这条断言无关
     const empty = new QualityGateRemoteService(new Context(), {
       recentResults: new Map(),
     } as unknown as RuntimeOf);

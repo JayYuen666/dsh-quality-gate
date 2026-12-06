@@ -104,7 +104,7 @@ type LedgerStateSchema = ProjectionDefinition<
   typeof EDIT_LEDGER_KEY,
   EditLedgerState
 >["stateSchema"];
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 两份 zod 只是类型来源不同：宿主只对这份 schema 调用 safeParse，运行期形状由本包的测试钉住。
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 两份 zod 只是类型来源不同：宿主只对这份 schema 调用 safeParse，运行期形状由本包的测试钉住。type-escape: 宿主自带那份 zod 与本包 catalog 不是同一个类型，只能按宿主声明的 stateSchema 做一次受限转换
 const editLedgerSchema = z.object({
   // 条目级 `cwd` 是 v3 新增的承重字段；状态级值允许缺省为空串，读取方会按快照级 cwd 回落。
   cwd: z.string().default(""),

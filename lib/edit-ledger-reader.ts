@@ -79,6 +79,7 @@ export async function mountEditLedgerReader(
           try {
             await ready.dispose();
           } catch (error: unknown) {
+            // gates-allow: 释放失败的出口是 face.onError；这条后台链没有调用方等它的返回值
             face.onError(error);
           }
         })();
@@ -109,6 +110,7 @@ export async function mountEditLedgerReader(
       try {
         face.publish(undefined);
       } catch {
+        // gates-allow: 收回读取函数时再抛会盖掉真正的挂载错误；原始 error 仍交给 onError
         void 0;
       }
     }
@@ -117,7 +119,8 @@ export async function mountEditLedgerReader(
     try {
       face.onError(error);
     } catch {
-      // onError 自己抛错时，仍然只报告、不提供读取函数。
+      // gates-allow: onError 自己抛错也不能让挂载变成 rejection；宿主侧调用没有 catch
+      // 仍然只报告、不提供读取函数。
     }
   }
 }

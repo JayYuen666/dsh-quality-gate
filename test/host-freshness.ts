@@ -147,6 +147,7 @@ export async function hostFreshnessEvidence(
   // 动态导入 .mjs 在 TS 里是 any，先收窄成可调用形式再 await（避免 no-unsafe-*）。
   // import() 只收 URL 或说明符：Windows 上裸 `C:\…` 会被当成协议 `c:` 解析而抛
   // ERR_UNSUPPORTED_ESM_URL_SCHEME，所以一律经 pathToFileURL。
+  // type-escape: 动态 import() 在 TS 里是 any，先收窄成可调用形式再取导出，避免 no-unsafe-*
   const mod = (await import(
     pathToFileURL(path.resolve(pkgDir, "build-host.mjs")).href
   )) as unknown as Record<string, unknown>;

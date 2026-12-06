@@ -5,6 +5,42 @@
 版本标题不写发布日期（各版发布时间以 npm registry 为准，`npm view <包名> time` 取得到），并按需
 增设标准六类之外的小节（如 `Tests`、`Not changed, deliberately`）。
 
+## 0.1.17
+
+### alpha.4 宿主适配
+
+本版跟随 dsh `0.2.3-alpha.4` 宿主线，并把后台门禁批次的运行态接到会话岛。
+
+### Added
+
+- **门禁入口与三枚脚本。** `scripts/gates.mjs` 调 `gatesCli()`；`package.json` 增 `check:gates`（`node scripts/gates.mjs run --all`）、`check:close`（`run --close`，另跑 tests 与 lockfile）与 `check:report`（`run --report`，只报不阻塞）。`check` 链改成两段式：`check:pre`（`run --pre`，16 道只要源码的门）排在 `build` 之前；`check:post`（`run --post`，coverage 与 assembly-smoke）排在既有 `check:pack` 之后——覆盖率门读的是 `test` 写出的 `coverage/coverage-summary.json`，排在它之前会把「产物旧于源码」判成红。`check:gates`（`run --all`）保留为一次跑全 18 道门的入口。
+- **检查器表。** `typecheckChecks` 逐条 `presetTsc`，覆盖四个程序（`tsconfig.json` / `tsconfig.client.json` / `src/tsconfig.json` / `tsconfig.build-scripts.json`）；`lintChecks` 为 `presetOxlint()` + `presetMarkdownlint(markdownlintConfigPath())` + `presetSvglint()`；`formatChecks` 为 `presetOxfmt()`。`unchecked` 白名单逐条写 `checkedBy` 与 `reason`：`.gitattributes` / `.gitignore` / `.npmrc` / `LICENSE` / `pnpm-lock.yaml`。
+- **`.gates/baseline.json` 入库，装配证据改为运行时生成。** 前者是 13 道门的棘轮基线（`lint` 不落条目，四道报告门只报不阻塞；本仓逐门为 0）。装配冒烟的证据（真实宿主启动、探针 HTTP 200 且 JSON `ok` 为真、子进程存活）现在由 `node scripts/gates.mjs record --live` 现场取证写进 `.gates/assembly.json`，该路径已进 `.gitignore`、不再入库——证据证明的是「这台机器上的这一次」，提交进来只会让别人继承一份与自己产物无关的读数。CI 不跑这一段：它跑的是 `check:ci`（`check` 去掉末尾 `check:post`），装配证据由本机 `record --live` 现取现写。
+- **`devDependencies` 增 `markdownlint-cli2` 与 `svglint`**（走根 catalog）。
+- **会话岛 activity source。** host 侧 `GateRuntime` 增加按会话计数的 `activeGateSessions`，`qualityGate.state` 多返回 `running` 布尔位；client 侧注册 `quality-gate-status` source，只在被订阅期间轮询 `running`，变化才通知订阅者，最后一个订阅者离开即停表。`conversation.session.panel.activity.icon` 同步注册 16px `currentColor` 对勾。
+
+### Changed
+
+- **发布 workflow 与 CI 同口径。** `publish.yml` 的验证步从完整 `check` 改为 `check:ci` + `node scripts/gates.mjs run --only coverage`：干净检出没有 `.gates/assembly.json`，完整 `check` 会在 assembly-smoke 判「无证据」而挡住发布；覆盖率仍由 coverage 门在打包前把关。
+- **Markdown 与 SVG 进 lint 面。** `markdownlint-cli2` 与 `svglint` 从此与 oxlint 并列在 `lint` 门里；本仓两份 README 与 CHANGELOG 在改动前已是零命中，这一项是**保持**而不是清存量。
+- **类型逃逸逐处写理由。** 56 处 `as unknown as` 在同一行注释里补 `type-escape: <理由>`；`type-escapes` 门四类各自计数、各自只降不升，缺理由即红。
+- **静默吞异常的豁免显式化。** 24 处 catch 补 `gates-allow: <理由>`，写明为什么这里不处置异常；被免掉的命中仍进 `facts`，不再无声放过。
+- **平台专属用例移出主测试文件。** `test/gateway-feedback.test.ts` 里那条只在 macOS 上成立的软链归一用例，搬到 `test/platform/darwin/gateway-feedback-darwin.test.ts`（`/var` ↔ `/private/var` 的 mkdtemp 落点差异只有 darwin 有）；`vitest.config.ts` 用 `DARWIN_REALPATH_SUITE = process.platform === "darwin"` 决定整份目录收不收集，用例体内不再出现 `skipIf`。
+- **Node.js 下限统一为 `>=24.22.3`。** `engines.node` 从 `^24.22.3 || >=26.13.1` 改为 `>=24.22.3`，两份 README 与生成物口径同步；宿主自身仍按自己的 `engines.node` 决定能否启动。
+- 活动源实现抽到 `src/activity.ts`，`ClientCtx` 的 inject 面增加 `sessionActivities`；两份 README 的宿主窗口与开发钉版抬到 `0.2.3-alpha.4`，cordis / schemastery 到 `4.2.0-alpha.3` / `3.20.0-alpha.3`。
+- 客户端槽位期望与测试替身同步到「三槽 + running 状态」；`host.js` / `client.js` 重建。
+
+### Tests
+
+- 新增活动源三例：运行态变化才通知、读失败按「没在跑」降级、同会话共享快照且最后一个订阅者离开才停表。全量 **31 files / 574 tests** 通过，host/client `tsc` 均退出 0。
+
+本轮接入统一的仓库门禁体系。新增 `scripts/gates.mjs` 作为仓内唯一入口，类型检查、lint、格式、依赖环、密钥、静默跳过、静默吞异常、覆盖率、运行期 DDL、相对引用越界、I/O 容错、类型逃逸与装配冒烟统一交给 `@jayyuen66/dsh-plugin-shared/tool/gates` 的引擎，本仓只声明检查器表与白名单。
+
+### Docs
+
+- **README 精简。** 删除与设置卡重复的字段清单、内部装配细节与重复的 shared 下限段落；目录（TOC）退役，章节按「它做什么 → 安装 → 验证 → 不提供什么 → 用法/边界 → 设置 → 数据与隐私 → 已知边界 → 开发」收敛。
+- **安装与启用段压缩。** 依赖条款合成两条，卡片保存细节交给 shared 卡片说明；部署值保留在设置段。
+
 ## 0.1.16
 
 本版无运行期变化：shared 经 catalog 抬到 `^0.3.3`（两份 README 的 shared 下限同步），测试按新版格式化器的空行约定重排。开发工具链 catalog 与 CI 同步到当期现量（oxfmt 0.81.0 / oxlint 1.96.0 / vite 8.4.1，pnpm 12.25.1）。门禁矩阵、探测与注入行为不变。

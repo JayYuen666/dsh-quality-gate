@@ -147,6 +147,7 @@ function makeCtx(overrides: Record<string, unknown> = {}): MockCtx {
       observeSession: async () => observationOfFiredSession(),
     },
     get(name) {
+      // type-escape: 替身镜像 cordis ctx.get 的下标语义；公开类型里没有按属性名取值这一面
       return (ctx as unknown as Record<string, unknown>)[name];
     },
     on(event, handler) {
@@ -239,6 +240,7 @@ function agentOf(
 /** 换掉 ctx.get：lessonLoop 只给一个自定义 report 的总线，其余服务走原实现。 */
 function overrideLessonBus(ctx: MockCtx, report: () => unknown): void {
   ctx.get = (name: string): unknown =>
+    // type-escape: 只替换 lessonLoop 一项，其余服务仍按下标回落到原实现
     name === "lessonLoop" ? { report } : (ctx as unknown as Record<string, unknown>)[name];
 }
 

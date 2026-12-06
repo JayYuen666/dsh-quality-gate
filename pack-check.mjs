@@ -359,6 +359,7 @@ try {
     inspect(path.join(packDir, tarballName));
   }
 } catch (error) {
+  // gates-allow: 任何一步抛错都要走到最后的汇总；return/throw 会跳过 exitCode 与 finally 的清理
   // pack、tar、JSON.parse 任何一步抛错也要走到最后的汇总：除了原始栈还要给出 stderr，
   // 否则 CI 里只剩一句 Command failed。
   const stderr =

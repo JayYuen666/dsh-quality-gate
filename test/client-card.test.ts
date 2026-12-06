@@ -14,6 +14,7 @@ import type { LocaleDictOf } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-settings/client";
 import { z } from "zod";
 import { apply, inject, CARD_NUMBER_SCHEMAS, projectCardValues } from "../src/client-entry.ts";
+
 import { UI_MESSAGES } from "../src/ui-messages.ts";
 import type { LocaleNs, Translate } from "../src/ui-messages.ts";
 import { patchEntryId, profileBundleName } from "./profile-bundle.ts";
@@ -361,14 +362,27 @@ describe("卡片 apply 怎么接上官方 locale", () => {
           const desc = options as {
             name: string;
             key?: string;
-            inject: () => Record<string, unknown>;
+            inject?: () => Record<string, unknown>;
           };
           trace.desc = { name: desc.name, key: desc.key };
-          trace.payload = desc.inject();
+          trace.payload = desc.inject?.() ?? null;
           trace.view = component;
           return () => {
             void 0;
           };
+        },
+      },
+      // oxlint-disable-next-line promise/prefer-await-to-callbacks -- 官方 Cordis inject 就是回调式契约；type-escape: 测试替身按上下文投影回官方 CardCtx.inject 重载
+      inject: ((_deps: unknown, callback: (scope: unknown) => void) => {
+        // oxlint-disable-next-line promise/prefer-await-to-callbacks -- 官方 Cordis inject 就是回调式契约
+        callback({ effect: ctx.effect, sessionActivities: ctx.sessionActivities });
+        return () => {
+          void 0;
+        };
+      }) as unknown as CardCtx["inject"],
+      sessionActivities: {
+        registerSource: () => () => {
+          void 0;
         },
       },
       configForms: {
@@ -400,7 +414,11 @@ describe("卡片 apply 怎么接上官方 locale", () => {
     // 继续注入它等于整条 client 入口装载不上）。声明来源是 dsh-client-ui-settings 的
     // config-form.d.ts：它对 Context 的增强里有 `get<T>(entryId): ConfigForm<T>`。
     // 这里仍然要求数组精确相等，不放宽成「包含即可」。
-    assert.deepEqual(inject, ["slots", "configForms", "locale"], "locale 必须列进 inject");
+    assert.deepEqual(
+      inject,
+      ["slots", "configForms", "locale", "sessionActivities"],
+      "locale 与活动源必须列进 inject",
+    );
     const { ctx, trace } = makeHost(tEn);
     apply(ctx);
     // 0.1.7 起 settings 的命名空间就是 profile 条目 id（本包 cordis.patch.yml 里那行的条目 id
@@ -410,7 +428,11 @@ describe("卡片 apply 怎么接上官方 locale", () => {
       [patchEntryId()],
       "只取本条目那张共享表单（裸条目 id），且只取一次",
     );
-    assert.deepEqual(trace.slots, ["conversation.session.panel.section", "plugins.bundle.config"]);
+    assert.deepEqual(trace.slots, [
+      "conversation.session.panel.section",
+      "conversation.session.panel.activity.icon",
+      "plugins.bundle.config",
+    ]);
     assert.equal(
       trace.effects.has("quality-gate-card: styles"),
       false,
@@ -481,7 +503,11 @@ describe("卡片 apply 怎么接上官方 locale", () => {
     // slot 的清理回调：只注销登记，**绝不 dispose 表单**——0.1.7 的 ConfigForm 声明里没有
     // dispose（见 config-form-types.d.ts 的 ConfigForm），表单归 provider 长期持有；销毁它正是
     // 旧 settingsScope 那个「收起插件页后每次保存都被静默丢掉」的缺陷来源。
-    assert.equal(trace.slotCleanups.length, 2, "设置卡与会话侧栏两个槽各交回一枚 disposer");
+    assert.equal(
+      trace.slotCleanups.length,
+      3,
+      "设置卡、活动图标与会话侧栏三个槽各交回一枚 disposer",
+    );
     for (const cleanup of trace.slotCleanups) {
       cleanup();
     }

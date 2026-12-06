@@ -100,7 +100,7 @@ describe("客户端远程读取器", () => {
       }
     });
     await assert.rejects(reader.state("s"), /gateway down/u);
-    assert.deepEqual(await reader.state("s"), { sessionId: "s", rows: [] });
+    assert.deepEqual(await reader.state("s"), { sessionId: "s", rows: [], running: false });
     assert.equal(attempts, 2);
   });
 
@@ -143,10 +143,19 @@ describe("客户端远程读取器", () => {
     });
     const state = await reader.state("s");
     assert.equal(state.sessionId, "s");
+    assert.equal(state.running, false, "缺 running 位按未运行");
     assert.equal(state.rows.length, 3);
     assert.deepEqual(state.rows[0]?.diagnostics, validRow.diagnostics);
     assert.equal(state.rows[1]?.diagnostics, undefined, "无诊断字段时省略");
     assert.equal(state.rows[2]?.diagnostics, undefined, "全坏时省略诊断字段");
+  });
+
+  it("state 把 running 位原样读出：会话岛据此决定是否亮活动", async () => {
+    const reader = readerWith({
+      latest: async () => ok({}),
+      state: async () => ok({ rows: [], running: true }),
+    });
+    assert.deepEqual(await reader.state("s"), { sessionId: "s", rows: [], running: true });
   });
 
   it("state 的应答不是对象时交空表", async () => {
@@ -154,7 +163,7 @@ describe("客户端远程读取器", () => {
       latest: async () => ok({}),
       state: async () => ok("nope"),
     });
-    assert.deepEqual(await reader.state("s"), { sessionId: "s", rows: [] });
+    assert.deepEqual(await reader.state("s"), { sessionId: "s", rows: [], running: false });
   });
 
   it("run 返回非字符串状态词时归一成 unknown", async () => {

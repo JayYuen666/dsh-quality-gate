@@ -517,6 +517,7 @@ function walk(dir: string, problems: string[]): string[] {
       try {
         out.push(readFileSync(filePath, "utf8"));
       } catch (error) {
+        // gates-allow: 单个文件读不到记入 problems 后继续扫其余文件，不能在这里中断遍历
         problems.push(`读不到源码 ${filePath}：${String(error)}`);
       }
     }

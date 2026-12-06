@@ -13,9 +13,6 @@
 //      非 2xx 抛错。
 import { describe, it, beforeEach, afterEach, vi } from "vitest";
 import assert from "node:assert/strict";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { deriveProjectKey } from "@jayyuen66/dsh-plugin-shared/tool";
 import { buildFeedbackText } from "../lib/feedback-content.ts";
 import type { GateFeedbackInput } from "../lib/feedback-content.ts";
@@ -78,19 +75,6 @@ describe("deriveAgentId（cwd → 记忆桶）", () => {
       deriveProjectKey("/private/tmp/x/proj", { sep: "/" }),
     );
   });
-
-  it.skipIf(process.platform !== "darwin")(
-    "真实软链目录归一到真实路径同一桶（macOS /var ↔ /private/var）",
-    async () => {
-      const dir = await mkdtemp(path.join(tmpdir(), "qg-bucket-"));
-      try {
-        const real = await realpath(dir);
-        assert.equal(deriveAgentId(`${dir}/`), deriveAgentId(real));
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
 });
 
 describe("buildFeedbackText（失败摘要 → 记忆正文）", () => {
@@ -131,6 +115,7 @@ describe("buildFeedbackText（失败摘要 → 记忆正文）", () => {
   it("运行时越过类型的非字符串失败文本 → 空串，不抛 TypeError", () => {
     // 类型上 failure 是 string，但这份内容由门禁的执行结果拼出来（spawn 失败、上游传下来的
     // undefined 都到得了这里）。抛异常的后果是整条记忆不写、日志只说"skipped"，看不出原因。
+    // type-escape: 运行时 spawn 失败会把 undefined 当 failure 交进来，要钉住读取侧不抛 TypeError
     const bad = {
       command: ["tsc"],
       root: "/x",
@@ -141,6 +126,7 @@ describe("buildFeedbackText（失败摘要 → 记忆正文）", () => {
   });
 
   it("运行时越过类型的非数组命令 → 按空数组处理，不抛 join TypeError", () => {
+    // type-escape: 上游截断时 command 会是 undefined，要钉住拼正文不抛 join TypeError
     const bad = {
       command: undefined,
       root: "/x",

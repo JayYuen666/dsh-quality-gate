@@ -11,8 +11,8 @@
   <a href="https://www.npmjs.com/package/@jayyuen66/dsh-quality-gate"><img src="https://img.shields.io/npm/d18m/@jayyuen66/dsh-quality-gate?style=flat-square" alt="npm downloads (total)" /></a>
   <a href="https://github.com/JayYuen666/dsh-quality-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-quality-gate/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
-  <img src="https://img.shields.io/badge/node-%5E24.22.3%7C%7C%3E%3D26.13.1-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.3-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,25 +28,6 @@
 </p>
 
 **A [dsh](https://github.com/deepseek-ai/deepseek-harness) plugin: a turn-end quality check. When the turn edited code or config files, the checks the project itself declares run before the turn closes; a failure is sent back as a repair instruction that opens a new turn, with a cap on injections per session and a cap on total running time.**
-
-## <img src="https://api.iconify.design/lucide/file-text.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Contents
-
-- [ Contents](#-contents)
-- [ What it does](#-what-it-does)
-- [ Install](#-install)
-  - [ Shared version floor](#-shared-version-floor)
-- [ Verify it is working](#-verify-it-is-working)
-- [ What it does not provide](#-what-it-does-not-provide)
-- [ Enabling it in dsh](#-enabling-it-in-dsh)
-- [ Check commands: declarations first, then nine language families plus Bazel](#-check-commands-declarations-first-then-nine-language-families-plus-bazel)
-- [ Settings](#-settings)
-- [ Public interface](#-public-interface)
-- [ Data and privacy](#-data-and-privacy)
-- [ Known boundaries](#-known-boundaries)
-- [ FAQ](#-faq)
-- [ Development](#-development)
-- [ Feedback](#feedback)
-- [ License](#-license)
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> What it does
 
@@ -64,13 +45,11 @@ dsh plugin --profile web add @jayyuen66/dsh-quality-gate
 
 Remove with `dsh plugin --profile web remove @jayyuen66/dsh-quality-gate`. The package is on the public npm registry, so installation needs no credentials.
 
-- **Requires Node.js `^24.22.3 || >=26.13.1`.** This is the host's own range (Node 25 sits outside it); the artifacts are built for that floor and use modern runtime features such as `AbortSignal.any`.
-- **Requires a host `dsh` on the `0.2.3-alpha.3` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.3`), and it **decides compatibility on its own**; pre-release versions participate in range comparison, and `0.3.0` and later need the explicit risk-accepting grant `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version numbers in this bullet are not a standing promise.
-- **The runtime dependency `@jayyuen66/dsh-plugin-shared` must be on the same registry at `0.3.3` or later** (the single-instance lock, placeholder interpolation, card style injection and the guarded invalid-field save gate are imported from it, on top of `ToolResultRecord.error` for failure identity); a lower copy makes the whole set 404, or activation fails with `does not provide an export named ...`.
-- **`typescript` is a real `dependencies` entry**: the backup entry point for the `tsc` check — the project's own install wins, then the copy shipped with this package; nothing touches the network at runtime, and `npx` never downloads a compiler.
-- **`zod` is also a real `dependencies` entry**: the edit-record projection state and the settings card's stored and pending values use it for shape validation, versioned through the umbrella catalog. The client artifact keeps `require("zod")` externalized through the host's `PLATFORM_MODULES`.
-- **`@deepseek-ai/schemastery` is resolved from the host, not installed by this package**: only the host's fork resolves `.volatile()` fields into live references; with a public schemastery, "edit a setting" becomes "restart to apply". Two validator functions from `@deepseek-ai/dsh-credentials` are value imports, so that package sits in `peerDependencies`; `@deepseek-ai/dsh-typert-protocol` supplies the Remote service base and is a required peer for the same reason — keeping `@deepseek-ai/*` out of `dependencies` is a publishing rule (`test/publish-manifest.test.ts` enforces it: a host package listed there installs a second copy inside the user's profile, next to the running host).
-- Installing a local directory needs pnpm ≥ 12.3.0 (12.0.0 has a known bug in that path).
+- **Requires Node.js `>=24.22.3`.** The plugin declares this floor uniformly; the host's own range still governs whether the host starts. The artifacts are built for that floor and use modern runtime features such as `AbortSignal.any`.
+- **Requires a host `dsh` on the `0.2.3-alpha.4` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.4`), and it **decides compatibility on its own**; pre-release versions participate in range comparison, and `0.3.0` and later need the explicit risk-accepting grant `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version numbers in this bullet are not a standing promise.
+- **The runtime dependency `@jayyuen66/dsh-plugin-shared` must be on the same registry at `0.3.4` or later** (the single-instance lock, placeholder interpolation, card style injection and the guarded invalid-field save gate are imported from it, on top of `ToolResultRecord.error` for failure identity); a lower copy makes the whole set 404, or activation fails with `does not provide an export named ...`.
+- **`typescript` and `zod` are real `dependencies`.** The `tsc` check prefers the project's own compiler and falls back to the shipped one; nothing touches the network at runtime and `npx` never downloads a compiler. `zod` validates the edit ledger and card shapes, is versioned through the umbrella catalog, and stays externalized as `require("zod")` in the client artifact.
+- **No `@deepseek-ai/*` under `dependencies`** (`test/publish-manifest.test.ts` pins it): `schemastery` comes from the host (only the host fork resolves `.volatile()`), and the value imports of `dsh-credentials` / `dsh-typert-protocol` sit in `peerDependencies`. Installing a local directory needs pnpm ≥ 12.3.0.
 
 ### <img src="https://api.iconify.design/lucide/arrow-down-to-line.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Shared version floor
 
@@ -96,11 +75,9 @@ Bundle order decides it too: from alpha.3 on, when several bundles insert the sa
 
 ## <img src="https://api.iconify.design/lucide/plug.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Enabling it in dsh
 
-- Bundle form: `dsh.bundle.patch` in `package.json` points at `cordis.patch.yml`, which carries a `- id: dsh-plugin-shared` supplier row (keep it enabled; disabling it removes the cards' shared component supply) plus the `- id: quality-gate` entry with `name` set to the bare package name (the host scans `dsh.client` only on bare-name entries); `dsh plugin --profile web add/remove` maintains those lines. The card components come from the shared client row, externalized as `@jayyuen66/dsh-plugin-shared/client` (declared in `dsh.client.external` so the host orders the supplier row into the boot graph); the host module table provides `react`, `zod` and that shared row.
-- The host side needs only `settings` (`default.inject = ["settings"]`); precedence is the card's runtime value > the line's `config:` > the schema's built-in defaults.
-- The client side (`dsh.client.platform = web`, `immediately: true`) injects a card into the `plugins.bundle.config` slot of the plugin page. Two identifiers, deliberately from different places: the slot key is the **bundle package name** `@jayyuen66/dsh-quality-gate`, while the settings namespace and `configForms.get()` use the **bare entry id** `quality-gate` — mix them up and the card never renders.
-- Saving on the card happens in two explicit steps: edits stay in local pending state until Save writes them **one after another**, key by key, and looks at the `Promise<boolean>` that says whether the host accepted the write — the first `false` stops the loop, shows `saveRejected` and keeps the changes that were not written; a write that rejects shows `saveFailed`. Inputs stay editable while a save is running, and edits made during it stay pending instead of being cleared by that save; Revert discards the pending edits. Clearing an input means unset, which restores that field's schema default.
-- Two deployment values have no row on the card and go only on the registration line's `config:`, taking effect after a restart: `maxRootDepth` (how far up to search for a project root) and `gateStdoutMaxBytes` (how much output to capture); defaults are in the settings table.
+- The bundle patch carries the `- id: dsh-plugin-shared` supplier row (keep it enabled; disabling it removes the cards' shared component supply) and a bare-name `- id: quality-gate` entry. The slot key is the **package name** `@jayyuen66/dsh-quality-gate`; the settings namespace and `configForms.get()` use the **entry id** `quality-gate` — mix them up and the card never renders.
+- The host side needs only `settings`; precedence is card value > row `config:` > schema default.
+- The card mounts into the `plugins.bundle.config` slot: edits stay pending until Save writes them key by key, and clearing an input restores the schema default. `maxRootDepth` and `gateStdoutMaxBytes` are off-card deployment values on the row's `config:`, effective after restart.
 
 ## <img src="https://api.iconify.design/lucide/terminal.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Check commands: declarations first, then nine language families plus Bazel
 
@@ -144,18 +121,6 @@ The namespace `quality-gate` is the settings entry id, and card values are read 
 
 Repair injections are capped per session across turns and reset only after every gate passes. All checks in one turn share `gateBudgetMs`; a timeout is `not-run`, never a silent pass. The deployment-only `maxRootDepth` and `gateStdoutMaxBytes` have no card row and take effect after a restart when set in the registration row's `config:` block.
 
-## <img src="https://api.iconify.design/lucide/network.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Public interface
-
-- **No HTTP endpoints**: this package registers no routes and offers no interface for outside callers.
-- **Card data plane**: the official Typert Remote namespace `qualityGate` (`QUALITY_GATE_NAMESPACE` in `src/remote.ts`) exposes `latest()`, `run({sessionId})` and `state({sessionId})` to this package's own sidebar through the host `/api` gateway; it is not a route of this package and not a public API.
-- **To the host**: the settings namespace `quality-gate` is registered implicitly (namespace = entry id; the editable fields are the `.volatile()` ones of the exported `Config`, and there is no `settings.register` call), and the schema and the registration line's `config` share that one `Config`. The page policy is declared `auto: false` — this package ships its own card, so the host must not generate a second, automatic form.
-- **Injected followups** are `role: "user"` with `source: { kind: "plugin:quality-gate" }` and an id built from the prefix `quality-gate-` plus a UUID.
-- **Four kinds of text reach the model**, each carrying a `[quality-gate]` prefix plus command and root context: a repair instruction; a "could not run" notice; the list of checks skipped for lack of time (appended to that notice); a release note once the injection count is used up.
-- **Logging** goes through the host's named logger (its `info`, `warn` and `error` methods), falling back to `console` only when that service is missing.
-- **Language**: host-side text follows the official `locale` settings preference, defaults to Chinese when that namespace is not registered, and takes effect on the next turn; the card's own text goes through the official client locale, and switching language re-renders the slot without reloading the page.
-- **To the bus** (when lesson-loop is installed): `report({ source: "quality-gate", category: "gate-failure" | "gate-not-run", cwd, sessionId, turn, signature: the command string, detail: the full evidence, evidence: { root, command, kind } })`. When the bus is missing the report is simply dropped and the checks keep working; the `memoryFeedback` switch does not affect bus reporting.
-- **Optional outbound request**: a `POST /v2/conversation/add` to `memoryGatewayUrl`, with a 5s timeout. The headers carry a Bearer token and `x-tdai-service-id` (the environment variable `TDAI_SERVICE_ID` overrides it, default `default`); the body is `session_id: "dsh-agent"` plus one `assistant` message, whose `agent_id` is the cwd's last directory name with an 8-character sha256 prefix (the same function lesson-loop uses for its project keys).
-
 ## <img src="https://api.iconify.design/lucide/lock.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> Data and privacy
 
 | Item | Facts |
@@ -194,10 +159,11 @@ Repair injections are capped per session across turns and reset only after every
 
 ```sh
 pnpm install
-pnpm run check   # typecheck (four tsconfigs) → lint → client build → host build → tests (with coverage) → tarball check → format
+pnpm run check   # check:pre (gates, source only) → client build → host build → tests (with coverage) → tarball check → check:post (coverage, assembly)
+pnpm run check:ci  # same chain without the trailing check:post — what CI runs; assembly evidence needs a real host (721M) and is recorded locally
 ```
 
-- Coverage is measured over `host.ts`, `lib/**`, `src/ui-messages.ts` and `src/remote.ts`, with all four thresholds at 100%. The dictionary is plain data and `test/client-card.test.ts` covers it fully without a browser, so counting it makes the threshold actually apply to it; `client-entry.ts` is excluded because most of it is rendering, which needs a DOM setup this package deliberately leaves out (`react-dom` and `jsdom` are not installed). Including it would make the thresholds fail permanently.
+- Coverage is held at 100% across all four metrics by the `coverage` gate over every non-test TypeScript source, including the client half. `src/client-entry.ts` is covered through the happy-dom client suite this package already runs (`happy-dom` is a devDependency), so no source file is excluded by hand.
 - `test/publish-manifest.test.ts` pins the publishing shape: entry points resolve, no `@deepseek-ai/*` under `dependencies`, no dates or local machine paths in the artifacts, with comments and documents scanned the same way. `test/dist-size.test.ts` checks the byte size of both artifacts; `check:pack` examines a real `pnpm pack` tarball.
 
 ## Feedback

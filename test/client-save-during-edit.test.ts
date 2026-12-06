@@ -1,5 +1,5 @@
 // 这一组用例验的是 0.1.3 那次修复里的第二条（「卡片保存期间的编辑不再被静默丢掉」）的实际行为：
-// 直接驱动 writeTouched 的串行写入与草稿回收。React 组件的接线属于渲染，不计入覆盖率统计；
+// 直接驱动 writeTouched 的串行写入与草稿回收。React 组件的接线交给 DOM 用例；
 // 这段纯异步逻辑的契约（要用返回值判断是否受理、在途期间的编辑要保留、拒写和传输失败都不清草稿）
 // 在这里逐条行为验证。
 import { beforeEach, describe, it } from "vitest";
@@ -12,6 +12,7 @@ import { loggedText } from "./setup-logs.ts";
 const tCalls: { key: string; params?: Record<string, unknown> }[] = [];
 
 /** 与生产同形的最小 t：记录调用并回稳定串（真实双语值由 client-card 的字典用例钉）。 */
+// type-escape: 假 translator 只需记录调用并回稳定串；照抄完整签名会把生产类型复制成第二份真源
 const translator = ((key: string, params?: Record<string, unknown>) => {
   tCalls.push(params === undefined ? { key } : { key, params });
   return `t:${key}`;

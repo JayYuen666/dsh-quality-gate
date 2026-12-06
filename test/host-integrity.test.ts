@@ -258,6 +258,7 @@ function makeCtx(): MockCtx {
       if (Object.hasOwn(ctx.provided, name)) {
         return ctx.provided[name];
       }
+      // type-escape: 替身镜像 cordis ctx.get 的下标语义，公开类型里没有按属性名取值这一面
       let service: unknown = (ctx as unknown as Record<string, unknown>)[name];
       if (name === "sandboxPolicy" && ctx.sandboxPolicy !== undefined) {
         const resolve = ctx.sandboxPolicy;
@@ -820,6 +821,7 @@ describe("quality-gate门禁的完整性", () => {
       const ctx = makeCtx();
       const root = makeProject("unavail");
       const error = new Error('sandbox mode "read-only" is requested but no backend is usable');
+      // type-escape: 宿主约定抛出的 Error 带 code 字段，Error 类型面上没有它
       (error as unknown as { code: string }).code = "SANDBOX_UNAVAILABLE";
       ctx.shellRunError = error;
       const log = capture();
@@ -861,6 +863,7 @@ describe("quality-gate门禁的完整性", () => {
       const ctx = makeCtx();
       const root = makeProject("throwstring");
       // 故意抛非 Error（类型上伪装）：宿主侧的兜底处理必须给出可读的摘要，而不是 [object Object]
+      // type-escape: 宿主可能抛非 Error（字符串），要钉住兜底摘要仍可读且判未执行
       ctx.shellRunError = "boom-not-an-error" as unknown as Error;
       const log = capture();
       applyWith(ctx);
@@ -873,6 +876,7 @@ describe("quality-gate门禁的完整性", () => {
       assert.match(injectedText(ctx), /boom-not-an-error/u);
 
       const odd = makeCtx();
+      // type-escape: 刻意抛对象形状的异常，验证摘要打印 unknown error 而不是 [object Object]
       odd.shellRunError = { weird: true } as unknown as Error;
       applyWith(odd);
       stopEdits(odd, "s-obj", [fileIn(root)]);
@@ -1257,6 +1261,7 @@ describe("quality-gate门禁的完整性", () => {
       applyWith(ctx);
       const log: unknown[] = [editEvent(fileIn(root))];
       const agent = makeAgent(ctx, "s-badarr", log, { cwd: root });
+      // type-escape: 生产侧已不读 snapshotEvents；测试要替换它伪造非数组返回以触达防御分支
       const session = agent.session as unknown as { snapshotEvents: (from?: number) => unknown };
       session.snapshotEvents = () => ({ not: "an array" });
       stop(ctx, agent, 1);
@@ -1588,6 +1593,7 @@ describe("quality-gate门禁的完整性", () => {
       const root = makeProject("prune-idle");
       applyWith(ctx);
       const agent = makeAgent(ctx, "s-never-failed", [editEvent(fileIn(root))]);
+      // type-escape: inbox 是宿主内部队列，公开类型没有它；塞满队列才能触发配额剪枝的早退分支
       (agent as unknown as { inbox: { nextTurn: unknown[] } }).inbox = {
         nextTurn: [{ id: "queued" }],
       };
@@ -1645,6 +1651,7 @@ describe("quality-gate门禁的完整性", () => {
       const root = makeProject("emptyinbox");
       applyWith(ctx);
       const agent = makeAgent(ctx, "s-empty-inbox", [editEvent(fileIn(root))]);
+      // type-escape: inbox 空对象表示两个待办队列都没给出，公开类型要求这两个字段必填
       (agent as unknown as { inbox: Record<string, unknown> }).inbox = {};
       stop(ctx, agent, 1);
       await sleep(20);
@@ -1666,6 +1673,7 @@ describe("quality-gate门禁的完整性", () => {
       try {
         agent = stopEdits(ctx, "s-race", [fileIn(root)]);
         await sleep(5);
+        // type-escape: inbox 在门禁跑完之后才被占用，要钉住注入前的二次校验；该字段不在公开类型里
         (agent as unknown as { inbox: { nextTurn: unknown[] } }).inbox = {
           nextTurn: [{ id: "queued" }],
         };
@@ -1792,7 +1800,7 @@ describe("quality-gate门禁的完整性", () => {
       stopEdits(ctx, "s-ws", [fileIn(sub)]);
       await sleep(20);
       assert.equal(ctx.specs.at(0)?.workdir, ws, "门禁升级到 workspace 根");
-      assert.equal(ctx.specs.at(0)?.command, "pnpm check");
+      assert.equal(ctx.specs.at(0)?.command, "pnpm --config.verify-deps-before-run=false check");
     });
 
     it("子包自己就是 workspace 根且声明了 check →门禁停在子包，不再上溯到外层的伞工作区", async () => {
@@ -1819,7 +1827,7 @@ describe("quality-gate门禁的完整性", () => {
         sub,
         "最近的 workspace 根自己就能给出门禁，不再放大到伞工作区",
       );
-      assert.equal(ctx.specs.at(0)?.command, "pnpm check");
+      assert.equal(ctx.specs.at(0)?.command, "pnpm --config.verify-deps-before-run=false check");
     });
 
     it("workspace 根给不出门禁（没有 check 脚本、没有 tsconfig）→ 保留子包自己的 tsc门禁", async () => {

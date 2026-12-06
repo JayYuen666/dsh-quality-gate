@@ -201,6 +201,7 @@ const ALWAYS_SHIPPED = ["package.json", "README.md", "README.zh-CN.md", "LICENSE
  * @returns manifest 本体与 `files` 展开后的集合（含发布器无条件附带的件）
  */
 async function readSurface(): Promise<{ manifest: Manifest; shipped: Set<string> }> {
+  // type-escape: package.json 是 JSON.parse 的产物，形状由后面的逐条断言核对，不在读入处伪装精确
   const manifest = JSON.parse(
     await readFile(path.join(pkgDir, "package.json"), "utf8"),
   ) as unknown as Manifest;
@@ -539,8 +540,7 @@ describe("宿主依赖的版本形状（升级防线）", () => {
       peer,
     );
 
-    // 运行时底线取宿主发布线的那一档：宿主自 0.2.3-alpha.2 起声明 `^24.22.3 || >=26.13.1`，插件
-    // 声明得比宿主还低等于承诺一个宿主起不来的执行环境。
+    // 运行时底线取本包统一的发布下限 `>=24.22.3`；声明得比它低等于承诺一个不在支持面内的执行环境。
     const node = manifest.engines?.["node"] ?? "";
     const floor = /(?<major>\d+)\.(?<minor>\d+)/u.exec(node);
 

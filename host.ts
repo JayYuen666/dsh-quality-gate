@@ -706,16 +706,29 @@ function tscEntry(root: string): string | undefined {
       entry = path.join(path.dirname(manifest), "bin", "tsc");
       break;
     } catch {
-      // 这个解析起点上没有 typescript：换下一个
+      // gates-allow: 这个解析起点上没有 typescript，换下一个起点；循环本身要继续
     }
   }
   return entry;
 }
 
+/** pnpm 的自保旗标：关掉「跑脚本前先按 lockfile 对账、需要就先装一遍」。
+ *  门禁的职责是只跑命令，不是顺带改被检查仓的安装态——那一步会按 lockfile 对账重装，
+ *  在伞工作区里把 workspace 软链换成 registry 副本，于是门禁自己把待检仓刷成另一种
+ *  解析状态，随后 scripts/gates.mjs 解析不到 shared 的新子路径，报的却是代码缺陷。
+ *  必须写在子命令**之前**：pnpm 的 --config.* 是全局选项，排在脚本名之后不生效，
+ *  而且不会有任何提示。写在 .npmrc 或用 npm_config_* 环境变量实测都不认这一位。 */
+const NO_PRE_RUN_INSTALL = "--config.verify-deps-before-run=false";
+
+/** pnpm 命令的 argv 补旗标；别的包管理器原样返回（cargo/ruff/tsc 都没有这一步）。 */
+function withNoPreRunInstall(command: readonly string[]): readonly string[] {
+  return command[0] === "pnpm" ? [command[0], NO_PRE_RUN_INSTALL, ...command.slice(1)] : command;
+}
+
 /** 门禁命令的实际 argv：tsc 的门禁只带逻辑名，入口在运行时按工程根解析。 */
 function gateCommandArgs(gate: Gate): readonly string[] {
   if (gate.command[0] !== "tsc") {
-    return gate.command;
+    return withNoPreRunInstall(gate.command);
   }
   /* v8 ignore next 1 —— 本包自己的 typescript 也解析不到（安装坏了）时才走 PATH 那条回退；
      正常安装走不到，而那一路径由 126/127 报成未执行。 */
@@ -765,7 +778,7 @@ function headExcerpt(file: string | undefined): string | undefined {
       }
     } catch {
       // 读不到（没权限/已被回收/设备错误）→ 只标注被截断，不编一段头部摘录
-      excerpt = undefined;
+      return undefined as string | undefined;
     }
   }
   return excerpt;
@@ -1131,7 +1144,7 @@ async function resolveEventWindow(
       window = { from, events: observation.events.slice(from) };
     }
   } catch {
-    // 观察接口读不出来：和迁移前"snapshotEvents 缺失或不是数组"按同一种退路处理——不推进游标。
+    // gates-allow: 观察接口读不出来时不推进游标；这里不能 return，finally 必须归还 lease
     window = undefined;
   } finally {
     // 窗口里是 `slice` 出来的独立数组，归还 lease 不会影响它；释放属于尽力而为：
@@ -1140,7 +1153,7 @@ async function resolveEventWindow(
     try {
       observation?.[Symbol.dispose]();
     } catch {
-      // 释放失败不改变本次读窗的结论。
+      // gates-allow: 释放属于尽力而为；finally 里不能 return，否则会盖掉本次读窗的结论
     }
   }
   return window;
@@ -1321,6 +1334,7 @@ async function pushFeedbackToMemory(
     }
     await pushGateFeedback(input, resolution.target, messages);
   } catch (error) {
+    // gates-allow: 记忆反馈是尽力而为，失败只记 warn，不能拖住门禁主流程
     notice.log.warn(`[quality-gate] memory feedback skipped: ${messageOf(error)}`);
   }
 }
@@ -1511,7 +1525,7 @@ async function runGate(
       `[quality-gate] gate did not run: ${gateCommandText(gate)} @ ${gate.root} — ${messageOf(error)}`,
     );
     const cause = messageOf(error);
-    outcome = isSandboxUnavailable(error)
+    return isSandboxUnavailable(error)
       ? { kind: "not-run", text: renderTemplate(messages.sandboxUnavailable, { message: cause }) }
       : {
           // 准备期失败（workdir 不存在、spawn 失败等）——同样是"没跑成"，不是通过。
@@ -1600,6 +1614,8 @@ interface GateRuntime {
   recentResults: Map<string, GateResultRow[]>;
   /** 正在跑门禁的根（引用计数）：右键手动跑时据此拒绝与自动批次在同一根上并发。 */
   activeGateRoots: Map<string, number>;
+  /** 正在跑门禁的会话（引用计数）：会话岛的 activity source 读它判断「运行中」。 */
+  activeGateSessions: Map<string, number>;
   /** 插件已卸载（disposer 已执行）：新到的回合结束事件整体放弃——不读事件、不跑门禁、不注入。 */
   disposed: boolean;
 }
@@ -1675,7 +1691,7 @@ function resolvePolicy(
       // 解析失败**绝不**退回到"不传策略"：那会让 harness 用部署级策略（根 = 宿主
       // process.cwd()，并且忽略本会话的 sandbox/mode 覆盖）跑门禁→ 写到沙箱外被拒 →
       // exit≠0 → 假的"修这些错"注入，还会污染记忆和 lesson-loop。改成 not-run。
-      result = {
+      return {
         kind: "unavailable",
         reason: renderTemplate(messages.policyUnresolvable, { message: messageOf(error) }),
       };
@@ -1736,7 +1752,8 @@ function grantGateRoots(
       try {
         releases.push(service.registerWritableRoot(session, gate.root));
       } catch (error) {
-        // 登记失败不阻断门禁：命令仍会跑，最坏情况是产物写不出去而报成失败——但这条警告
+        // gates-allow: 登记失败不阻断门禁，警告后继续下一枚根，不能在这一层 return
+        // 命令仍会跑，最坏情况是产物写不出去而报成失败——但这条警告
         // 让人能区分"代码有问题"和"授权没登记上"。
         rt.log.warn(
           `[quality-gate] writable-root registration failed for ${gate.root}: ${messageOf(error)}`,
@@ -2287,6 +2304,7 @@ async function mergeTeamLedgers(
         const snapshot = childLedgerSnapshot(observation);
         absorbChildLedger(rt, member, snapshot, note, namesByPath);
       } catch (error) {
+        // gates-allow: 单个队友的编辑台账读不到只记一次警告，其余成员照常聚合
         if (!rt.teamReadWarned) {
           rt.teamReadWarned = true;
           rt.log.warn(
@@ -2297,7 +2315,7 @@ async function mergeTeamLedgers(
         try {
           observation?.[Symbol.dispose]();
         } catch {
-          // 释放失败不改变本次读取的结论。
+          // gates-allow: 释放属于尽力而为；finally 里不能 return，否则会盖掉本次读取的结论
         }
       }
     }),
@@ -2397,6 +2415,7 @@ function handleGateFailure(
         );
       } catch (error) {
         log.error(`[quality-gate] ${sessionId}: give-up followup failed: ${messageOf(error)}`);
+        return true;
       }
     }
     return true;
@@ -2548,6 +2567,7 @@ function releaseGrants(rt: GateRuntime, grants: readonly (() => void)[]): void {
     try {
       release();
     } catch (error) {
+      // gates-allow: 单个释放失败只警告，循环必须把其余根都释放掉
       rt.log.warn(`[quality-gate] writable-root release failed: ${messageOf(error)}`);
     }
   }
@@ -2563,6 +2583,16 @@ function releaseGrants(rt: GateRuntime, grants: readonly (() => void)[]): void {
  * 到全部结束（卸载必须终止并等待正在跑的工作）。临时登记的可写根在 finally 里释放：无论通过、
  * 失败、被跳过还是批次自己抛错，授权都不会留到下一回合。
  */
+/** 会话级引用计数的释放：与入口成对，批次 finally 一定调用。 */
+export function releaseGateSession(rt: GateRuntime, sessionId: string): void {
+  const next = (rt.activeGateSessions.get(sessionId) ?? 0) - 1;
+  if (next > 0) {
+    rt.activeGateSessions.set(sessionId, next);
+  } else {
+    rt.activeGateSessions.delete(sessionId);
+  }
+}
+
 async function runGateBatch(input: GateBatchInput): Promise<void> {
   const { scope } = input;
   const { rt, sessionId } = scope;
@@ -2577,6 +2607,7 @@ async function runGateBatch(input: GateBatchInput): Promise<void> {
     for (const gate of input.gates) {
       rt.activeGateRoots.set(gate.root, (rt.activeGateRoots.get(gate.root) ?? 0) + 1);
     }
+    rt.activeGateSessions.set(sessionId, (rt.activeGateSessions.get(sessionId) ?? 0) + 1);
     await processGate({ ...input, started, batch }, input.gates);
     // 所有门禁都真的跑完并且通过 → 重置会话配额：模型已经修好，下一轮重新计数。
     // 只要有任何一条"没跑成"就不重置：那不等于代码是健康的。
@@ -2584,13 +2615,14 @@ async function runGateBatch(input: GateBatchInput): Promise<void> {
       rt.injectState.delete(sessionId);
     }
   } catch (error) {
-    // 批次的最后一层保护：门禁调度自己出错（比如宿主的行为在执行期间突变）不能往外传——
+    // gates-allow: 批次的最后一层保护只记日志；return 会跳过 finally 的配额/根释放
     // 这一层没有 catch 的话，rejection 会直接变成 unhandledRejection。
     rt.log.error(`[quality-gate] ${sessionId}: gate batch failed: ${messageOf(error)}`);
   } finally {
     for (const gate of input.gates) {
       releaseGateRoot(rt, gate.root);
     }
+    releaseGateSession(rt, sessionId);
     releaseGrants(rt, input.grants);
   }
 }
@@ -2709,6 +2741,7 @@ function scheduleTurnGates(
     try {
       await flight;
     } catch (error) {
+      // gates-allow: 这条 void 后台链的失败出口只有日志；finally 还要把 flight 从集合摘掉
       // 冷读/探测自己抛错时只记一条，绝不产生 unhandledRejection（disposer 仍会等这一趟结束）。
       rt.log.error(
         `[quality-gate] ${scope.sessionId}: gate scheduling failed: ${messageOf(error)}`,
@@ -2967,8 +3000,15 @@ export class QualityGateRemoteService extends TypertRemoteService {
   }
 
   /** 读某个会话最近的结果；sessionId 缺失或不是字符串时交空表（不是错误）。 */
-  public state(request: unknown): { readonly rows: readonly GateResultRow[] } {
-    return { rows: this.results.get(sessionIdOf(request)) ?? [] };
+  public state(request: unknown): {
+    readonly rows: readonly GateResultRow[];
+    readonly running: boolean;
+  } {
+    const sessionId = sessionIdOf(request);
+    return {
+      rows: this.results.get(sessionId) ?? [],
+      running: (this.rt.activeGateSessions.get(sessionId) ?? 0) > 0,
+    };
   }
 }
 
@@ -2986,6 +3026,7 @@ function installQualityGateRemote(svc: GateHost, rt: GateRuntime): void {
       // oxlint-disable-next-line eslint/no-new -- 构造即注册；Service 构造只读 reflect/provide
       new QualityGateRemoteService(svc, rt);
     } catch {
+      // gates-allow: 重复装载时构造抛错与缺反射口同义（侧栏少一栏），不改变插件其余行为
       /* v8 ignore next 1 —— 构造抛出的唯一现实成因是同一作用域里这个服务键已被另一份占用
          （重复装载/热挂），此时"没装上"与缺反射口同义，侧栏照旧只少一栏；单测用真实
          Context 构造的是成功分支，故意造重复实例去覆盖它只会把测试写成对 cordis 报错的断言。 */
@@ -3078,6 +3119,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
     editLedger: { value: undefined },
     recentResults: new Map<string, GateResultRow[]>(),
     activeGateRoots: new Map<string, number>(),
+    activeGateSessions: new Map<string, number>(),
     disposed: false,
   };
 
@@ -3117,6 +3159,7 @@ export function apply(ctx: Context, config: ConfigShape): void {
       // 只有那一次本地日志读取，门禁的主体仍在下面放后台，不拖回合收尾。
       await handleTurnGate(rt, payload);
     } catch (error) {
+      // gates-allow: 监听的失败出口就是日志；往回合里抛会把门禁异常变成回合失败
       // 最后保护：门禁自己的异常（读事件、找路径、调度门禁）不能把回合弄失败。
       rt.log.error(
         `[quality-gate] turn-stopping handler failed (gate skipped): ${messageOf(error)}`,
