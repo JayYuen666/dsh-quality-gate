@@ -1,31 +1,18 @@
 /**
- * `sessionProjections` 的两种返回形态：一种同步给出释放函数，另一种 `await` 之后是句柄。
- * 区分这两种形态必须放在 await 之后——两版的原始返回值都是带 `.then` 的函数。
+ * `sessionProjections` 的句柄读口：等待注册结果后只接受带 `stateOf` / `dispose` 的 handle；
+ * 注册表级双参 `stateOf(session, key)` 已弃用，不再作为兼容读口。
  */
 import type { EditLedgerEntry } from "./edit-ledger.ts";
-import { EDIT_LEDGER_KEY, editLedgerProjection } from "./edit-ledger.ts";
+import { editLedgerProjection } from "./edit-ledger.ts";
+import { isProjectionHandle } from "@jayyuen66/dsh-plugin-shared/tool";
 
 /** 官方注册表用到的两个方法（这里只声明用到的这部分）。 */
 export interface ProjectionsRegistry {
   register: (definition: typeof editLedgerProjection) => unknown;
-  stateOf: (session: unknown, key: typeof EDIT_LEDGER_KEY) => unknown;
 }
 
 /** 读取函数：给会话，返回校验过的编辑台账；形状校验不过返回 undefined。 */
 export type EditLedgerReader = (session: unknown) => readonly EditLedgerEntry[] | undefined;
-
-interface ProjectionHandle {
-  readonly stateOf: (session: unknown) => unknown;
-  readonly dispose: () => Promise<void> | undefined;
-}
-
-const isDisposer = (value: unknown): value is () => void => typeof value === "function";
-
-const isProjectionHandle = (value: unknown): value is ProjectionHandle =>
-  value !== null &&
-  typeof value === "object" &&
-  typeof (value as { stateOf?: unknown }).stateOf === "function" &&
-  typeof (value as { dispose?: unknown }).dispose === "function";
 
 /** 把原始状态校验成编辑台账：不符合约定形状的历史数据按读不到处理。 */
 function asLedger(raw: unknown): readonly EditLedgerEntry[] | undefined {
@@ -67,26 +54,24 @@ export async function mountEditLedgerReader(
   let release: (() => void) | undefined;
   let published = false;
   try {
-    const ready: unknown = await registry.register(editLedgerProjection);
-    if (isDisposer(ready)) {
-      read = (session) => readAsLedger(() => registry.stateOf(session, EDIT_LEDGER_KEY));
-      release = ready;
-    } else if (isProjectionHandle(ready)) {
-      read = (session) => readAsLedger(() => ready.stateOf(session));
-      // dispose 可能返回 Promise；不等待它，拒绝会变成未处理的 rejection，释放失败也就没有任何地方能看到。
-      release = () => {
-        void (async (): Promise<void> => {
-          try {
-            await ready.dispose();
-          } catch (error: unknown) {
-            // gates-allow: 释放失败的出口是 face.onError；这条后台链没有调用方等它的返回值
-            face.onError(error);
-          }
-        })();
-      };
-    } else {
-      throw new TypeError("sessionProjections.register returned neither a disposer nor a handle");
+    const pending = registry.register(editLedgerProjection);
+    const ready: unknown = isProjectionHandle(pending) ? pending : await pending;
+    if (!isProjectionHandle(ready)) {
+      throw new TypeError("sessionProjections.register returned a non-handle value");
     }
+    const handle = ready;
+    read = (session) => readAsLedger(() => handle.stateOf(session));
+    // dispose 可能返回 Promise；不等待它，拒绝会变成未处理的 rejection，释放失败也就没有任何地方能看到。
+    release = () => {
+      void (async (): Promise<void> => {
+        try {
+          await handle.dispose();
+        } catch (error: unknown) {
+          // gates-allow: 释放失败的出口是 face.onError；这条后台链没有调用方等它的返回值
+          face.onError(error);
+        }
+      })();
+    };
     face.publish(read);
     published = true;
     let released = false;

@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-quality-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-quality-gate/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,6 +28,11 @@
 </p>
 
 **A [dsh](https://github.com/deepseek-ai/deepseek-harness) plugin: a turn-end quality check. When the turn edited code or config files, the checks the project itself declares run before the turn closes; a failure is sent back as a repair instruction that opens a new turn, with a cap on injections per session and a cap on total running time.**
+
+> [!IMPORTANT]
+> This package has been merged into [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel) as its gate segment. New installs should take sentinel directly; this package stays installable but receives no further feature work.
+>
+> To switch over: install sentinel, remove this package from the profile, then restart dsh.
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> What it does
 
@@ -46,8 +51,8 @@ dsh plugin --profile web add @jayyuen66/dsh-quality-gate
 Remove with `dsh plugin --profile web remove @jayyuen66/dsh-quality-gate`. The package is on the public npm registry, so installation needs no credentials.
 
 - **Requires Node.js `>=24.22.3`.** The plugin declares this floor uniformly; the host's own range still governs whether the host starts. The artifacts are built for that floor and use modern runtime features such as `AbortSignal.any`.
-- **Requires a host `dsh` on the `0.2.3-alpha.4` line or later.** The requirement the host reads is `engines.dsh` (`^0.2.3-alpha.4`), and it **decides compatibility on its own**; pre-release versions participate in range comparison, and `0.3.0` and later need the explicit risk-accepting grant `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version numbers in this bullet are not a standing promise.
-- **The runtime dependency `@jayyuen66/dsh-plugin-shared` must be on the same registry at `0.3.4` or later** (the single-instance lock, placeholder interpolation, card style injection and the guarded invalid-field save gate are imported from it, on top of `ToolResultRecord.error` for failure identity); a lower copy makes the whole set 404, or activation fails with `does not provide an export named ...`.
+- **Requires a host `dsh` on the `0.3.0-rc.3` line or later.** The requirement the host reads is `engines.dsh` (`^0.3.0-rc.3`), and it **decides compatibility on its own**; pre-release versions participate in range comparison, and hosts outside the window need the explicit risk-accepting grant `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`. The support window rolls: this package is verified against every released host version inside the window at publish time and re-verified once the window moves, so the version numbers in this bullet are not a standing promise.
+- **The runtime dependency `@jayyuen66/dsh-plugin-shared` must be on the same registry at `0.3.6` or later** (declared as `^0.3.6` through the umbrella catalog; the single-instance lock, placeholder interpolation, card style injection and the guarded invalid-field save gate are imported from it, on top of `ToolResultRecord.error` for failure identity); a lower copy makes the whole set 404, or activation fails with `does not provide an export named ...`.
 - **`typescript` and `zod` are real `dependencies`.** The `tsc` check prefers the project's own compiler and falls back to the shipped one; nothing touches the network at runtime and `npx` never downloads a compiler. `zod` validates the edit ledger and card shapes, is versioned through the umbrella catalog, and stays externalized as `require("zod")` in the client artifact.
 - **No `@deepseek-ai/*` under `dependencies`** (`test/publish-manifest.test.ts` pins it): `schemastery` comes from the host (only the host fork resolves `.volatile()`), and the value imports of `dsh-credentials` / `dsh-typert-protocol` sit in `peerDependencies`. Installing a local directory needs pnpm ≥ 12.3.0.
 

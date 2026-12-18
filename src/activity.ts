@@ -1,7 +1,7 @@
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type {
-  SessionActivity,
-  SessionActivitySource,
+  SessionPanelActivity,
+  SessionPanelActivityItem,
 } from "@deepseek-ai/dsh-client-ui-session-panel/client";
 import type { QualityGateReader } from "./remote.js";
 
@@ -13,7 +13,7 @@ export const ACTIVITY_SOURCE_ID = "quality-gate-status";
 /** 一个会话的活动快照：轮询 `state` 的 `running` 位，变化才通知订阅者。
  *  源只在被订阅期间持有定时器；面板收起后自动停，不留后台轮询。 */
 interface GateActivityEntry {
-  snapshot: readonly SessionActivity[];
+  snapshot: readonly SessionPanelActivityItem[];
   readonly listeners: Set<() => void>;
   timer: ReturnType<typeof setInterval> | undefined;
 }
@@ -21,7 +21,7 @@ interface GateActivityEntry {
 export function gateActivitySource(
   reader: QualityGateReader,
   title: () => string,
-): SessionActivitySource {
+): SessionPanelActivity {
   const entries = new Map<SessionId, GateActivityEntry>();
   const refresh = async (sessionId: SessionId, entry: GateActivityEntry): Promise<void> => {
     let running = false;
@@ -31,8 +31,8 @@ export function gateActivitySource(
     } catch {
       // gates-allow: 读失败与「没在跑」在会话岛上同形；轮询回调没有可返回的结果
     }
-    const next: readonly SessionActivity[] = running
-      ? [{ id: ACTIVITY_SOURCE_ID, status: "running" }]
+    const next: readonly SessionPanelActivityItem[] = running
+      ? [{ id: ACTIVITY_SOURCE_ID, status: "running", text: title() }]
       : [];
     if (next.length === entry.snapshot.length) {
       return;

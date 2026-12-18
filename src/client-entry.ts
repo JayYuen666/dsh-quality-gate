@@ -24,7 +24,7 @@ import type { ConfigForm, ConfigFormSnapshot } from "@deepseek-ai/dsh-client-ui-
 // （见下面 CardSnapshot）。lint 的 `require-module-specifiers` 禁止空的 import specifier，
 // 正合本意——载入官方契约就该同时*用上*它。
 import type { ConfigPageForm } from "@deepseek-ai/dsh-client-ui-plugin-manager/client";
-import type { SessionActivities } from "@deepseek-ai/dsh-client-ui-session-panel/client";
+import type { SessionPanelActivities } from "@deepseek-ai/dsh-client-ui-session-panel/client";
 import { z } from "zod";
 import {
   CardForm,
@@ -838,8 +838,8 @@ export interface ClientCtx {
   effect: Context["effect"];
   /** 官方的 cordis 服务注入：`inject` 数组声明依赖，回调在服务就绪后执行。 */
   inject: Context["inject"];
-  /** 会话岛的活动服务（由 ui-session-panel 提供）。 */
-  sessionActivities: SessionActivities;
+  /** 会话面板的活动服务（由 ui-session-panel 提供）。 */
+  sessionPanelActivities: SessionPanelActivities;
   /** 官方的反射接口：远端读面经 `get("remote")` 取，不建立 inject 依赖（缺席只少一栏）。 */
   get: Context["get"];
   slots: Pick<SlotRegistry, "inject" | "register">;
@@ -889,7 +889,7 @@ function cardStore(scope: EntryForm): {
   };
 }
 
-const inject = ["slots", "configForms", "locale", "sessionActivities"];
+const inject = ["slots", "configForms", "locale", "sessionPanelActivities"];
 
 /** 16px 门禁 glyph：与 icon.svg 同形的对勾 + 两侧竖线，颜色随主题（currentColor）。 */
 function GateActivityIcon(): ReactNode {
@@ -947,10 +947,10 @@ function apply(ctx: ClientCtx): void {
   ctx.effect(() => ctx.locale.register(NS, UI_MESSAGES), "quality-gate-card: locale dictionaries");
   const t = ctx.locale.bind(NS);
   if (reader !== undefined) {
-    ctx.inject(["sessionActivities"], (activityScope) => {
+    ctx.inject(["sessionPanelActivities"], (activityScope) => {
       activityScope.effect(
         () =>
-          activityScope.sessionActivities.registerSource(
+          activityScope.sessionPanelActivities.register(
             gateActivitySource(reader, () => t("gateSection")),
           ),
         "quality-gate: activity source",

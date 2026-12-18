@@ -1,25 +1,38 @@
-// `sessionProjections` 的两种返回形态：区分只能在 await 之后做（两种原始返回值都带 .then），
-// 而且失败时不能把一个不能用的读取函数交出去——门禁逻辑读到一个总是返回空的读取函数，会把
-// "没有证据"当成"没有编辑"。
+// `sessionProjections` 的 handle 读口：注册结果可能异步兑现，失败时不能把一个不能用的
+// 读取函数交出去——门禁逻辑读到一个总是返回空的读取函数，会把"没有证据"当成"没有编辑"。
 import { describe, it } from "vitest";
 import { strict as assert } from "node:assert";
-import { EDIT_LEDGER_KEY } from "../lib/edit-ledger.ts";
 import { mountEditLedgerReader } from "../lib/edit-ledger-reader.ts";
 import type { EditLedgerReader, ProjectionsRegistry } from "../lib/edit-ledger-reader.ts";
 
 const SESSION = { id: "s1" };
 
-/** 无效的注册表（这些用例只关心注册结果，不读状态）。 */
-const NO_STATE = undefined;
-
-/** 旧版的释放函数：本文件只断言它被调用过，本身什么都不做。 */
-function release(): void {
-  void 0;
-}
-
 const VALID_STATE = {
   edits: [{ seq: 1, callId: "c1", name: "edit", path: "/w/a.ts", cwd: "", outcome: "ok" }],
 };
+
+interface Handle {
+  readonly stateOf: (session: unknown) => unknown;
+  readonly dispose: () => Promise<void>;
+}
+
+function handleOf(
+  state: () => unknown,
+  onDispose: () => void = (): void => {
+    void 0;
+  },
+): Handle {
+  return {
+    stateOf: (session: unknown) => {
+      assert.equal(session, SESSION);
+      return state();
+    },
+    dispose: (): Promise<void> => {
+      onDispose();
+      return Promise.resolve();
+    },
+  };
+}
 
 interface Face {
   readonly published: (EditLedgerReader | undefined)[];
@@ -55,74 +68,23 @@ function makeFace(): Face {
   };
 }
 
-describe("编辑台账读取函数的挂载（两种返回形态）", () => {
-  it("旧形态：await 得到释放函数，读取时经注册表的 stateOf 取值", async () => {
-    const registry: ProjectionsRegistry = {
-      register: () => release,
-      stateOf: (session, key) => {
-        assert.equal(session, SESSION);
-        assert.equal(key, EDIT_LEDGER_KEY);
-        return VALID_STATE;
-      },
-    };
-    const harness = makeFace();
-    await mountEditLedgerReader(registry, harness.face);
-    assert.equal(typeof harness.published.at(-1), "function", "旧形态也要交出读取函数");
-    assert.deepEqual(harness.published.at(-1)?.(SESSION), VALID_STATE.edits);
-    assert.equal(harness.disposers.length, 1, "登记一个释放函数");
-    harness.disposers[0]?.();
-    assert.equal(harness.published.at(-1), undefined, "卸载时先收回读取函数");
-  });
-
-  it("register 返回 Promise<释放函数>：区分发生在 await 之后", async () => {
-    // 旧形态的原始返回值是函数（新形态是 handle），而两种都可能被包在 thenable 里；
-    // 这里用 Promise<disposer>：await 之前拿到的是 Promise，await 之后才是函数——
-    // 实现如果在 await 之前用 typeof 区分，就会把它当成 handle 或者直接判成不合法的结构。
-    let releaseCalls = 0;
-    const disposer = (): void => {
-      releaseCalls += 1;
-    };
-    const registry: ProjectionsRegistry = {
-      register: () => Promise.resolve(disposer),
-      stateOf: () => VALID_STATE,
-    };
-    const harness = makeFace();
-    await mountEditLedgerReader(registry, harness.face);
-    assert.equal(
-      typeof harness.published.at(-1),
-      "function",
-      "Promise<disposer> 在 await 之后仍然按释放函数处理",
-    );
-    assert.deepEqual(
-      harness.published.at(-1)?.(SESSION),
-      VALID_STATE.edits,
-      "读取仍然走注册表的 stateOf",
-    );
-    harness.disposers[0]?.();
-    assert.equal(releaseCalls, 1, "被调用的释放函数就是 await 之后拿到的那个函数");
-  });
-
-  it("新形态：await 得到 handle，读取时经 handle.stateOf 取值，释放走 dispose", async () => {
+describe("编辑台账读取函数的挂载（handle 形态）", () => {
+  it("await 得到 handle，读取时经 handle.stateOf 取值，释放走 dispose", async () => {
     let disposed = 0;
     const registry: ProjectionsRegistry = {
       register: () =>
-        Promise.resolve({
-          stateOf: (session: unknown) => {
-            assert.equal(session, SESSION);
-            return VALID_STATE;
-          },
-          dispose: (): Promise<void> => {
-            disposed += 1;
-            return Promise.resolve();
-          },
-        }),
-      stateOf: () => {
-        throw new Error("新形态不应该走注册表的 stateOf");
-      },
+        Promise.resolve(
+          handleOf(
+            () => VALID_STATE,
+            () => {
+              disposed += 1;
+            },
+          ),
+        ),
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
-    assert.equal(typeof harness.published.at(-1), "function", "新形态也要交出读取函数");
+    assert.equal(typeof harness.published.at(-1), "function", "也要交出读取函数");
     assert.deepEqual(harness.published.at(-1)?.(SESSION), VALID_STATE.edits);
     harness.disposers[0]?.();
     // dispose 返回 Promise：等它结束再断言，避免用例和实现的微任务顺序绑在一起。
@@ -131,12 +93,28 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     assert.equal(harness.published.at(-1), undefined);
   });
 
+  it("直接返回同步 handle 也能挂载，不依赖 thenable", async () => {
+    let disposed = 0;
+    const registry: ProjectionsRegistry = {
+      register: () =>
+        handleOf(
+          () => VALID_STATE,
+          () => {
+            disposed += 1;
+          },
+        ),
+    };
+    const harness = makeFace();
+    await mountEditLedgerReader(registry, harness.face);
+    assert.deepEqual(harness.published.at(-1)?.(SESSION), VALID_STATE.edits);
+    harness.disposers[0]?.();
+    await Promise.resolve();
+    assert.equal(disposed, 1);
+  });
+
   it("不合法的状态按读不到处理（读取函数返回 undefined，由调用方改用扫描）", async () => {
     const registry: ProjectionsRegistry = {
-      register: () => (): void => {
-        void 0;
-      },
-      stateOf: () => ({ edits: "not-an-array" }),
+      register: () => handleOf(() => ({ edits: "not-an-array" })),
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
@@ -147,12 +125,10 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
 
   it("存档状态里的元素不符合 schema（seq 为负）同样按读不到处理", async () => {
     const registry: ProjectionsRegistry = {
-      register: () => (): void => {
-        void 0;
-      },
-      stateOf: () => ({
-        edits: [{ seq: -1, callId: "c1", name: "edit", path: "/w/a.ts", cwd: "", outcome: "ok" }],
-      }),
+      register: () =>
+        handleOf(() => ({
+          edits: [{ seq: -1, callId: "c1", name: "edit", path: "/w/a.ts", cwd: "", outcome: "ok" }],
+        })),
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
@@ -166,7 +142,6 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
         register: () => {
           throw new Error("sync boom");
         },
-        stateOf: () => NO_STATE,
       },
       thrown.face,
     );
@@ -178,7 +153,6 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     await mountEditLedgerReader(
       {
         register: () => Promise.reject(new Error("async boom")),
-        stateOf: () => NO_STATE,
       },
       rejected.face,
     );
@@ -193,10 +167,13 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     const errors: unknown[] = [];
     await mountEditLedgerReader(
       {
-        register: () => (): void => {
-          released += 1;
-        },
-        stateOf: () => VALID_STATE,
+        register: () =>
+          handleOf(
+            () => VALID_STATE,
+            () => {
+              released += 1;
+            },
+          ),
       },
       {
         publish: (reader) => {
@@ -224,10 +201,13 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     const errors: unknown[] = [];
     await mountEditLedgerReader(
       {
-        register: () => (): void => {
-          released += 1;
-        },
-        stateOf: () => VALID_STATE,
+        register: () =>
+          handleOf(
+            () => VALID_STATE,
+            () => {
+              released += 1;
+            },
+          ),
       },
       {
         publish: () => {
@@ -251,10 +231,13 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     const errors: unknown[] = [];
     await mountEditLedgerReader(
       {
-        register: () => (): void => {
-          released += 1;
-        },
-        stateOf: () => VALID_STATE,
+        register: () =>
+          handleOf(
+            () => VALID_STATE,
+            () => {
+              released += 1;
+            },
+          ),
       },
       {
         publish: () => {
@@ -277,10 +260,10 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
 
   it("stateOf 抛错按读不到处理：读取函数返回 undefined，不把异常转给调用方", async () => {
     const registry: ProjectionsRegistry = {
-      register: () => release,
-      stateOf: () => {
-        throw new Error("registry stateOf boom");
-      },
+      register: () =>
+        handleOf(() => {
+          throw new Error("handle stateOf boom");
+        }),
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
@@ -295,7 +278,6 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
           stateOf: () => VALID_STATE,
           dispose: () => Promise.reject(new Error("dispose boom")),
         }),
-      stateOf: () => NO_STATE,
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
@@ -317,7 +299,6 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
             return Promise.resolve();
           },
         }),
-      stateOf: () => NO_STATE,
     };
     const harness = makeFace();
     await mountEditLedgerReader(registry, harness.face);
@@ -327,13 +308,10 @@ describe("编辑台账读取函数的挂载（两种返回形态）", () => {
     assert.equal(disposed, 1, "重复清理时只释放一次");
   });
 
-  it("既不是释放函数也不是 handle ⇒ TypeError 走报告", async () => {
+  it("既不是 handle ⇒ TypeError 走报告", async () => {
     const harness = makeFace();
-    await mountEditLedgerReader(
-      { register: () => Promise.resolve({}), stateOf: () => NO_STATE },
-      harness.face,
-    );
+    await mountEditLedgerReader({ register: () => Promise.resolve({}) }, harness.face);
     assert.equal(harness.published.length, 0);
-    assert.ok(harness.errors[0] instanceof TypeError, "第三种返回形态按类型错误报告");
+    assert.ok(harness.errors[0] instanceof TypeError, "非 handle 返回形态按类型错误报告");
   });
 });

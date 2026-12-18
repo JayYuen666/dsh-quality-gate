@@ -40,7 +40,9 @@ describe("会话岛活动源", () => {
     const unsubscribe = observed.subscribe(listener);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(observed.getSnapshot()).toStrictEqual([{ id: ACTIVITY_SOURCE_ID, status: "running" }]);
+    expect(observed.getSnapshot()).toStrictEqual([
+      { id: ACTIVITY_SOURCE_ID, status: "running", text: "门禁" },
+    ]);
     expect(listener).toHaveBeenCalledOnce();
 
     // 仍是运行中：快照长度不变，不重复通知。
@@ -97,7 +99,9 @@ describe("会话岛活动源", () => {
     });
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(first.getSnapshot()).toStrictEqual([{ id: ACTIVITY_SOURCE_ID, status: "running" }]);
+    expect(first.getSnapshot()).toStrictEqual([
+      { id: ACTIVITY_SOURCE_ID, status: "running", text: "门禁" },
+    ]);
 
     stopFirst();
 

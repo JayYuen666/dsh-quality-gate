@@ -140,13 +140,13 @@ function noopDispose(): void {
 
 /**
  * 观察面替身的交付：读本次 fire 的 session 上夹具自己挂的那份日志与 fork 切点
- * （**只有测试侧**读 snapshotEvents 闭包——生产侧已改走官方的观察接口，见 mock 的 on）。
+ * （**只有测试侧**读夹具事件日志——生产侧已改走官方的观察接口，见 mock 的 on）。
  * 状态挂在 ctx 上而不是模块级变量：模块级变量会让上一条用例的 session 泄漏到本条，
  * 且文件级 beforeEach 与 vitest 的用例结构规则冲突。
  * 返回类型刻意用 unknown，让被测代码自己那句数组判断生效，这样“交回来的不是数组”那一档也走得到。
  */
 function observationOfFiredSession(ctx: MockCtx): {
-  events: unknown;
+  data: { readEvents: () => Promise<unknown> };
   inheritedEventCount: number | undefined;
   header: unknown;
   cursor: number;
@@ -154,17 +154,17 @@ function observationOfFiredSession(ctx: MockCtx): {
 } {
   const session = ctx.firedSession as
     | {
-        snapshotEvents?: (from?: number) => unknown;
+        fixtureEvents?: (from?: number) => unknown;
         inheritedEventCount?: number | undefined;
       }
     | undefined;
-  const raw = typeof session?.snapshotEvents === "function" ? session.snapshotEvents(0) : [];
+  const raw = typeof session?.fixtureEvents === "function" ? session.fixtureEvents(0) : [];
   // 刻意**不**在这里补默认值：夹具没挂 fork 切点时就这样返回 undefined，让被测代码自己那句
   // `observation.inheritedEventCount ?? 0` 的兜底分支真的被走到（在这里替它补默认值，就等于把
   // 那条分支从覆盖率与语义上一起抹掉）。
   const cut = session?.inheritedEventCount;
   return {
-    events: raw,
+    data: { readEvents: async () => raw },
     inheritedEventCount: cut,
     header: (session as { header?: unknown } | undefined)?.header ?? { cwd: process.cwd() },
     cursor: Array.isArray(raw) ? raw.length - 1 : -1,
@@ -251,14 +251,13 @@ interface MockCtx {
   /** 官方的会话投影注册表（可以选择不注入）：默认 undefined = 精简的组合，门禁改用全量扫描。 */
   sessionProjections?: {
     register: (definition: unknown) => unknown;
-    stateOf: (session: unknown, key: string) => unknown;
   };
   sessionQuery?: {
     observeSession: (
       id: string,
       options?: { readonly projectionMode?: "none" | "all"; readonly signal?: AbortSignal },
     ) => Promise<{
-      events: unknown;
+      data: { readEvents: () => Promise<unknown> };
       inheritedEventCount: number | undefined;
       header: unknown;
       cursor: number;
@@ -355,7 +354,7 @@ function createMockCtx(): MockCtx {
     injections: [],
     on(event, handler) {
       // 记下本次 fire 的 agent.session，好让观察接口的替身返回那份夹具自己挂的日志——
-      // **只有测试侧代码**去读夹具上的 snapshotEvents 闭包（生产侧已经不读它）。
+      // **只有测试侧代码**去读夹具上的 fixtureEvents（生产侧已经不读它）。
       ctx.handlers[event] = (payload: unknown) => {
         ctx.firedSession = (payload as { agent?: { session?: unknown } }).agent?.session;
         handler(payload);
@@ -456,7 +455,7 @@ function agentFor(events: unknown[]): {
   session: {
     id: string;
     header: Record<string, unknown>;
-    snapshotEvents: (from?: number) => unknown[];
+    fixtureEvents: (from?: number) => unknown[];
   };
   status: string;
   inbox: { nextTurn?: unknown[]; nextStep?: unknown[] };
@@ -466,7 +465,7 @@ function agentFor(events: unknown[]): {
     session: {
       id: "s-ws",
       header: {},
-      snapshotEvents: (from?: number) => events.slice(from ?? 0),
+      fixtureEvents: (from?: number) => events.slice(from ?? 0),
     },
     status: "idle",
     inbox: { nextTurn: [], nextStep: [] },
@@ -482,7 +481,7 @@ async function runTurn(env: MockCtx, sessionId: string, log: unknown[]): Promise
     session: {
       id: sessionId,
       header: {},
-      snapshotEvents: (from?: number) => log.slice(from ?? 0),
+      fixtureEvents: (from?: number) => log.slice(from ?? 0),
     },
     status: "running",
     inbox: { nextTurn: [], nextStep: [] },
@@ -507,7 +506,7 @@ function agentInto(ctx: MockCtx, project: string): unknown {
     session: {
       id: "s-ws",
       header: { cwd: project },
-      snapshotEvents: () => gateEvt(project),
+      fixtureEvents: () => gateEvt(project),
     },
     status: "idle",
     inbox: { nextTurn: [], nextStep: [] },
@@ -592,15 +591,15 @@ describe("quality-gate host 接线", () => {
     session: {
       id: string;
       header: Record<string, unknown>;
-      snapshotEvents: (from?: number) => unknown[];
+      fixtureEvents: (from?: number) => unknown[];
     };
     status: string;
     inbox: { nextTurn?: unknown[]; nextStep?: unknown[] };
     followup: (message: unknown) => void;
   } {
     return {
-      // 按真实 snapshotEvents(fromSeq) 语义 honor 增量游标（传空游标就是全量重读）
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => events.slice(from ?? 0) },
+      // 按真实 fixtureEvents(fromSeq) 语义 honor 增量游标（传空游标就是全量重读）
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => events.slice(from ?? 0) },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg) {
@@ -786,7 +785,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s-sub",
         header: { cwd: project, origin: "subagent", delegationDepth: 1 },
-        snapshotEvents: (from?: number) => events.slice(from ?? 0),
+        fixtureEvents: (from?: number) => events.slice(from ?? 0),
       },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
@@ -813,7 +812,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s-sub2",
         header: { cwd: project, delegationDepth: 2 },
-        snapshotEvents: (from?: number) => events.slice(from ?? 0),
+        fixtureEvents: (from?: number) => events.slice(from ?? 0),
       },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
@@ -833,7 +832,7 @@ describe("quality-gate host 接线", () => {
     // 否则每回合都是新键、配额永不触顶 → "失败→注入→新回合又失败" 无限烧 token。
     const log: unknown[] = [];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       // turn-stopping 时官方状态恒为 running
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
@@ -877,7 +876,7 @@ describe("quality-gate host 接线", () => {
   it("一次干净通过后注入配额重置并重新计数（不误伤后续修复）", async () => {
     const log: unknown[] = [];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -911,7 +910,7 @@ describe("quality-gate host 接线", () => {
     // turn 5 先通过一次：配额不得动；随后同 turn 两次失败都应注入（2 次满额）
     const log: unknown[] = [];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1065,10 +1064,10 @@ describe("quality-gate host 接线", () => {
   it("连续两次 turn-stopping、无新 tool/call 时第二次零文件（增量游标不重读）", async () => {
     ctx.gateExitCode = 1;
     const events = [editEvtFor("a.ts")];
-    // 真实会话语义：snapshotEvents(fromSeq) 按 seq 窗返回；同一 log 数组追加新事件
+    // 真实会话语义：fixtureEvents(fromSeq) 按 seq 窗返回；同一 log 数组追加新事件
     const log: unknown[] = [...events];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1131,7 +1130,7 @@ describe("quality-gate host 接线", () => {
       };
     };
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1173,7 +1172,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s1",
         header: { cwd: project },
-        snapshotEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
+        fixtureEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
       },
     };
     ctx.handlers["agent/turn-stopping"]!({ agent, turn: 1 });
@@ -1197,7 +1196,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s1",
         header: { cwd: project },
-        snapshotEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
+        fixtureEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
       },
       ctx: {
         get: (name: string): unknown =>
@@ -1214,7 +1213,7 @@ describe("quality-gate host 接线", () => {
     ctx.gateExitCode = 1;
     const agent = {
       ...agentWith(1, gateEvt(project)),
-      session: { id: "s1", header: { cwd: project }, snapshotEvents: () => gateEvt(project) },
+      session: { id: "s1", header: { cwd: project }, fixtureEvents: () => gateEvt(project) },
       ctx: {
         get: (name: string): unknown =>
           name === "workingDirectory" ? { get: (): string => "" } : undefined,
@@ -1240,7 +1239,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s1",
         header: {},
-        snapshotEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
+        fixtureEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
       },
     };
     ctx.handlers["agent/turn-stopping"]!({ agent, turn: 1, signal: ctrl.signal });
@@ -1263,7 +1262,7 @@ describe("quality-gate host 接线", () => {
     // 会话日志追加写：三回合共享同一 log（游标语义下每回合读到各自的新事件）
     const log: unknown[] = [];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1337,7 +1336,7 @@ describe("quality-gate host 接线", () => {
         session: {
           id: "s1",
           header: {},
-          snapshotEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
+          fixtureEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
         },
         status: "idle",
         inbox: { nextTurn: [], nextStep: [] },
@@ -1392,7 +1391,7 @@ describe("quality-gate host 接线", () => {
         session: {
           id: "s1",
           header: {},
-          snapshotEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
+          fixtureEvents: (from?: number) => (events as unknown[]).slice(from ?? 0),
         },
         status: "running",
         inbox: { nextTurn: [], nextStep: [] },
@@ -1479,7 +1478,7 @@ describe("quality-gate host 接线", () => {
 
   it('首见会话重放历史是有意行为：不得改成"游标从末尾起步"（会跳过本回合编辑）', async () => {
     // 设计锚点（实测）：turn-stopping 时**本回合的编辑已在日志里**，
-    // 若首次见到会话就把游标 seed 到 `snapshotEvents(0).length`，会跳过正在要检查的
+    // 若首次见到会话就把游标 seed 到 `fixtureEvents(0).length`，会跳过正在要检查的
     // 回合——门禁对真实的编辑悄悄失效（当时有一批既有测试因此全挂）。重启后重放历史只是
     // 多跑几次门禁，不会造成假失败：根必须是真正的 TS 项目（见 gate.test.ts 里那条回归）。
     const ctx2 = createMockCtx();
@@ -1489,7 +1488,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s-first-seen",
         header: {},
-        snapshotEvents: (from?: number) => events.slice(from ?? 0),
+        fixtureEvents: (from?: number) => events.slice(from ?? 0),
       },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
@@ -1537,7 +1536,7 @@ describe("quality-gate host 接线", () => {
       },
     ];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1567,7 +1566,7 @@ describe("quality-gate host 接线", () => {
       },
     ];
     const agent = {
-      session: { id: "s1", header: {}, snapshotEvents: (from?: number) => log.slice(from ?? 0) },
+      session: { id: "s1", header: {}, fixtureEvents: (from?: number) => log.slice(from ?? 0) },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
       followup(msg: unknown) {
@@ -1661,7 +1660,7 @@ describe("quality-gate host 接线", () => {
         id: "s-fork",
         header: {},
         inheritedEventCount: 1,
-        snapshotEvents: (from?: number) => [parentEdit, ownEdit].slice(from ?? 0),
+        fixtureEvents: (from?: number) => [parentEdit, ownEdit].slice(from ?? 0),
       },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
@@ -1694,7 +1693,7 @@ describe("quality-gate host 接线", () => {
       session: {
         id: "s-nofork",
         header: {},
-        snapshotEvents: (from?: number) => [parentEdit, ownEdit].slice(from ?? 0),
+        fixtureEvents: (from?: number) => [parentEdit, ownEdit].slice(from ?? 0),
       },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },
@@ -2471,10 +2470,12 @@ describe("编辑台账投影的读取路径", () => {
   /** 装配一台带 sessionProjections 的样子：state 现取（用例可中途换形状/换代）。 */
   async function armProjection(state: () => unknown): Promise<void> {
     ctx.sessionProjections = {
-      register: () => (): void => {
-        void 0;
-      },
-      stateOf: () => state(),
+      register: () => ({
+        stateOf: () => state(),
+        dispose: (): void => {
+          void 0;
+        },
+      }),
     };
     const original = ctx.sessionQuery;
     assert.ok(original !== undefined, "默认的夹具应该带上观察接口");
@@ -2495,7 +2496,7 @@ describe("编辑台账投影的读取路径", () => {
       id: "s-proj",
       header: { cwd: project, isSeeded },
       ...(seq === undefined ? {} : { seq }),
-      snapshotEvents: () => [],
+      fixtureEvents: () => [],
     },
     status: "running",
     inbox: { nextTurn: [], nextStep: [] },
@@ -2549,7 +2550,6 @@ describe("编辑台账投影的读取路径", () => {
             released += 1;
           },
         }),
-      stateOf: (): unknown => undefined,
     };
     const original = ctx.sessionQuery;
     assert.ok(original !== undefined, "默认的夹具应该带上观察接口");
@@ -2638,7 +2638,7 @@ describe("编辑台账投影的读取路径", () => {
         id: "s-proj",
         header: { cwd: elsewhere },
         seq: 1,
-        snapshotEvents: () => [],
+        fixtureEvents: () => [],
       },
       status: "running",
       inbox: { nextTurn: [], nextStep: [] },
@@ -2684,7 +2684,7 @@ function fireRootTurn(
       id: options.id ?? "s-root",
       header: { cwd: options.cwd },
       ...(options.seq === undefined ? {} : { seq: options.seq }),
-      snapshotEvents: (from?: number) => (options.events ?? []).slice(from ?? 0),
+      fixtureEvents: (from?: number) => (options.events ?? []).slice(from ?? 0),
     },
     status: "running",
     inbox: { nextTurn: [], nextStep: [] },
@@ -2850,7 +2850,7 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
   /** 把测试侧的 ledger 蓝图还原成 observation 的事件窗：call + result 各一条，seq 连续。
    *  生产侧现在从事件窗重放台账，所以夹具必须交事件而不是直接交台账状态。 */
   function childObservation(id: string): {
-    events: unknown[];
+    data: { readEvents: () => Promise<unknown[]> };
     inheritedEventCount: number;
     header: unknown;
     cursor: number;
@@ -2918,7 +2918,7 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
     }
     const header = session.header as { cwd?: string } | undefined;
     return {
-      events,
+      data: { readEvents: async () => events },
       inheritedEventCount: session.inheritedEventCount,
       header: session.header,
       // 旧宿主会整个省掉 cursor 键；官方类型却写成必填 number。夹具按运行期事实交 undefined，
@@ -2946,7 +2946,6 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
         },
         dispose: () => Promise.resolve(),
       }),
-      stateOf: () => null,
     };
     applyGate(ctx, ctx.value);
   }
@@ -3306,7 +3305,6 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
         },
         dispose: () => Promise.resolve(),
       }),
-      stateOf: () => null,
     };
     applyGate(ctx, ctx.value);
     await sleep(0);
@@ -3357,7 +3355,6 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
         },
         dispose: () => Promise.resolve(),
       }),
-      stateOf: () => null,
     };
     applyGate(ctx, ctx.value);
     await sleep(0);
@@ -3389,7 +3386,6 @@ describe("rc.2 集成：具名子代理的编辑与推迟", () => {
         },
         dispose: () => Promise.resolve(),
       }),
-      stateOf: () => null,
     };
     applyGate(ctx, ctx.value);
     await sleep(0);
@@ -3696,7 +3692,7 @@ describe("quality-gate: 环境性失败与回合归属", () => {
       session: {
         id: "s-first-from",
         header: { cwd: project },
-        snapshotEvents: () => gateEvt(project),
+        fixtureEvents: () => gateEvt(project),
       },
       status: "idle",
       inbox: { nextTurn: [], nextStep: [] },

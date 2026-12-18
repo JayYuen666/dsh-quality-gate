@@ -223,8 +223,8 @@ function makeHost(
       // oxlint-disable-next-line promise/prefer-await-to-callbacks -- 同上，测试替身必须同步回调
       callback({
         effect: ctx.effect,
-        sessionActivities: {
-          registerSource: (source: unknown) => {
+        sessionPanelActivities: {
+          register: (source: unknown) => {
             trace.registeredSources.push(source);
             return noop;
           },
@@ -232,7 +232,7 @@ function makeHost(
       });
       return noop;
     }) as unknown as Parameters<typeof apply>[0]["inject"],
-    sessionActivities: { registerSource: () => noop },
+    sessionPanelActivities: { register: () => noop },
     slots: {
       inject: (_slot: string, factory: () => unknown) => {
         factory();

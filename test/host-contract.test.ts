@@ -37,24 +37,28 @@ function noopDispose(): void {
 
 /**
  * 观察面替身的交付：读 fired session 上夹具挂的那份日志与 fork 切点（**只有测试侧**读
- * snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
+ * fixtureEvents——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
  * SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断
  * 和"交回来的不是数组"那一档分支照样能走到。
  */
 function observationOfFiredSession(): {
-  events: unknown;
+  data: { readEvents: () => Promise<unknown> };
   inheritedEventCount: number | undefined;
   [Symbol.dispose]: () => void;
 } {
   const session = firedSession as
-    | { snapshotEvents?: (from?: number) => unknown; inheritedEventCount?: number | undefined }
+    | { fixtureEvents?: (from?: number) => unknown; inheritedEventCount?: number | undefined }
     | undefined;
-  const raw = typeof session?.snapshotEvents === "function" ? session.snapshotEvents(0) : [];
+  const raw = typeof session?.fixtureEvents === "function" ? session.fixtureEvents(0) : [];
   // 刻意**不**在这里补默认值：夹具没挂 fork 切点时就这样返回 undefined，让被测代码自己那句
   // `observation.inheritedEventCount ?? 0` 的兜底分支真的被走到（在这里替它补默认值，就等于把
   // 那条分支从覆盖率和语义上一起抹掉）。
   const cut = session?.inheritedEventCount;
-  return { events: raw, inheritedEventCount: cut, [Symbol.dispose]: noopDispose };
+  return {
+    data: { readEvents: async () => raw },
+    inheritedEventCount: cut,
+    [Symbol.dispose]: noopDispose,
+  };
 }
 
 interface MockCtx {
@@ -84,7 +88,7 @@ interface MockCtx {
    */
   sessionQuery?: {
     observeSession: (id: string) => Promise<{
-      events: unknown;
+      data: { readEvents: () => Promise<unknown> };
       inheritedEventCount: number | undefined;
       [Symbol.dispose]: () => void;
     }>;
@@ -152,7 +156,7 @@ function makeCtx(overrides: Record<string, unknown> = {}): MockCtx {
     },
     on(event, handler) {
       // 记下这次 fire 的是哪个 agent.session，好让观察用的替身返回夹具自己挂的日志
-      // （**只有测试侧**读它；生产侧已经不读 snapshotEvents）。
+      // （**只有测试侧**读它；生产侧已经不读 fixtureEvents）。
       ctx.handlers[event] = (payload: unknown) => {
         // 载荷恒为宿主交出的事件对象（每个 fire 点都传字面量对象），故首段不写 `?.`；
         // `agent` 是可缺字段（`{ turn: 1 }` 那类载荷就没有），那一段守卫保留。
@@ -218,14 +222,14 @@ function agentOf(
   session: {
     id: string;
     header: Record<string, unknown>;
-    snapshotEvents: (from?: number) => unknown[];
+    fixtureEvents: (from?: number) => unknown[];
   };
   status: string;
   inbox: { nextTurn?: unknown[]; nextStep?: unknown[] };
   followup: (message: unknown) => void;
 } {
   return {
-    session: { id: "s-c", header: {}, snapshotEvents: (from?: number) => events.slice(from ?? 0) },
+    session: { id: "s-c", header: {}, fixtureEvents: (from?: number) => events.slice(from ?? 0) },
     status: "running",
     inbox: { nextTurn: [], nextStep: [] },
     followup(message) {

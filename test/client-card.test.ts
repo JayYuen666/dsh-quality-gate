@@ -375,13 +375,13 @@ describe("卡片 apply 怎么接上官方 locale", () => {
       // oxlint-disable-next-line promise/prefer-await-to-callbacks -- 官方 Cordis inject 就是回调式契约；type-escape: 测试替身按上下文投影回官方 CardCtx.inject 重载
       inject: ((_deps: unknown, callback: (scope: unknown) => void) => {
         // oxlint-disable-next-line promise/prefer-await-to-callbacks -- 官方 Cordis inject 就是回调式契约
-        callback({ effect: ctx.effect, sessionActivities: ctx.sessionActivities });
+        callback({ effect: ctx.effect, sessionPanelActivities: ctx.sessionPanelActivities });
         return () => {
           void 0;
         };
       }) as unknown as CardCtx["inject"],
-      sessionActivities: {
-        registerSource: () => () => {
+      sessionPanelActivities: {
+        register: () => () => {
           void 0;
         },
       },
@@ -416,7 +416,7 @@ describe("卡片 apply 怎么接上官方 locale", () => {
     // 这里仍然要求数组精确相等，不放宽成「包含即可」。
     assert.deepEqual(
       inject,
-      ["slots", "configForms", "locale", "sessionActivities"],
+      ["slots", "configForms", "locale", "sessionPanelActivities"],
       "locale 与活动源必须列进 inject",
     );
     const { ctx, trace } = makeHost(tEn);

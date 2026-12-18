@@ -3,7 +3,22 @@
 import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import path from "node:path";
-import fc from "fast-check";
+import {
+  type Arbitrary as FcArbitrary,
+  array as fcArray,
+  assert as fcAssert,
+  boolean as fcBoolean,
+  constant as fcConstant,
+  constantFrom as fcConstantFrom,
+  integer as fcInteger,
+  oneof as fcOneof,
+  option as fcOption,
+  property as fcProperty,
+  record as fcRecord,
+  string as fcString,
+  stringMatching as fcStringMatching,
+  tuple as fcTuple,
+} from "fast-check";
 
 import { detectGate } from "../../lib/gate-detect.ts";
 import type { ProjectRoot } from "../../lib/gate-detect.ts";
@@ -16,14 +31,14 @@ import { MESSAGES } from "../../lib/messages.ts";
 const { zh } = MESSAGES;
 
 /** command 生成域（buildFeedbackText 的 join 输入）。 */
-const commandArb = fc.array(fc.stringMatching(/^[a-z ]{0,10}$/u), { maxLength: 3 });
+const commandArb = fcArray(fcStringMatching(/^[a-z ]{0,10}$/u), { maxLength: 3 });
 /** failure 文本生成域（buildFeedbackText 的单行化输入）。 */
-const failureArb = fc.string({ maxLength: 80 });
+const failureArb = fcString({ maxLength: 80 });
 /** 非回环明文与垃圾输入（isCredentialSafeUrl 的拒绝域）。 */
-const unsafeUrlArb = fc.oneof(
-  fc.constant("http://10.0.0.1:8080"),
-  fc.constant("not a url"),
-  fc.constant(""),
+const unsafeUrlArb = fcOneof(
+  fcConstant("http://10.0.0.1:8080"),
+  fcConstant("not a url"),
+  fcConstant(""),
 );
 
 /** 探测代码认可的根标记与配置名（"命令白名单"这个性质体现在这些名字的任意组合上）。 */
@@ -31,7 +46,7 @@ const PKG_JSON = "package.json";
 const TSCONFIG_JSON = "tsconfig.json";
 const WORKSPACE_YAML = "pnpm-workspace.yaml";
 /** 项目根的文件清单生成域：九种语言的清单/配置标记与若干无关文件。 */
-const fileNameArb = fc.constantFrom(
+const fileNameArb = fcConstantFrom(
   PKG_JSON,
   TSCONFIG_JSON,
   WORKSPACE_YAML,
@@ -79,40 +94,39 @@ const fileNameArb = fc.constantFrom(
   "test/",
   "README.md",
 );
-const scriptsArb = fc.option(
-  fc.array(fc.constantFrom("check", "build", "test"), { maxLength: 3 }),
-  { nil: undefined },
-);
-const composerScriptsArb = fc.option(fc.array(fc.constantFrom("test", "lint"), { maxLength: 2 }), {
+const scriptsArb = fcOption(fcArray(fcConstantFrom("check", "build", "test"), { maxLength: 3 }), {
   nil: undefined,
 });
-const makeTargetsArb = fc.option(fc.array(fc.constantFrom("check", "test"), { maxLength: 2 }), {
+const composerScriptsArb = fcOption(fcArray(fcConstantFrom("test", "lint"), { maxLength: 2 }), {
   nil: undefined,
 });
-const rakeTargetsArb = fc.option(fc.array(fc.constantFrom("check", "test"), { maxLength: 2 }), {
+const makeTargetsArb = fcOption(fcArray(fcConstantFrom("check", "test"), { maxLength: 2 }), {
   nil: undefined,
 });
-const projectRootArb = fc.record(
+const rakeTargetsArb = fcOption(fcArray(fcConstantFrom("check", "test"), { maxLength: 2 }), {
+  nil: undefined,
+});
+const projectRootArb = fcRecord(
   {
-    root: fc.stringMatching(/^\/[a-z][a-z0-9]{0,6}$/u),
-    files: fc.array(fileNameArb, { maxLength: 8 }),
+    root: fcStringMatching(/^\/[a-z][a-z0-9]{0,6}$/u),
+    files: fcArray(fileNameArb, { maxLength: 8 }),
     scripts: scriptsArb,
     composerScripts: composerScriptsArb,
     makeTargets: makeTargetsArb,
     rakeTargets: rakeTargetsArb,
-    ruffConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    ruffFormatConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    pytestConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    mypyConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    tsconfigReferences: fc.option(fc.boolean(), { nil: undefined }),
-    blackConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    pyrightConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    flake8Configured: fc.option(fc.boolean(), { nil: undefined }),
-    pylintConfigured: fc.option(fc.boolean(), { nil: undefined }),
-    mavenVerifyConfigured: fc.option(fc.boolean(), { nil: undefined }),
+    ruffConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    ruffFormatConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    pytestConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    mypyConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    tsconfigReferences: fcOption(fcBoolean(), { nil: undefined }),
+    blackConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    pyrightConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    flake8Configured: fcOption(fcBoolean(), { nil: undefined }),
+    pylintConfigured: fcOption(fcBoolean(), { nil: undefined }),
+    mavenVerifyConfigured: fcOption(fcBoolean(), { nil: undefined }),
   },
   { requiredKeys: ["root", "files"] },
-) as fc.Arbitrary<ProjectRoot>;
+) as FcArbitrary<ProjectRoot>;
 
 /** 所有 GateCommand 分支的字符串形状（动态脚本名只允许 check/build/test）。 */
 const COMMAND_WHITELIST = new Set([
@@ -193,9 +207,9 @@ const COMMAND_WHITELIST = new Set([
 ]);
 
 describe("detectGate 的白名单与优先级性质", () => {
-  it("任意根组合的产出命令都落在白名单内；同一 root+command 不重复", () => {
-    fc.assert(
-      fc.property(fc.array(projectRootArb, { maxLength: 5 }), (roots) => {
+  it("任意根组合的产出命令都落在白名单内；同一 root+command 不重复", async () => {
+    await fcAssert(
+      fcProperty(fcArray(projectRootArb, { maxLength: 5 }), (roots) => {
         const gates = detectGate(roots);
         for (const gate of gates) {
           assert.ok(
@@ -209,9 +223,9 @@ describe("detectGate 的白名单与优先级性质", () => {
     );
   });
 
-  it("workspace 根永不产裸 tsc 门禁；tsc 门禁 ⇔ 非 workspace 且有 package.json + tsconfig.json", () => {
-    fc.assert(
-      fc.property(fc.array(fileNameArb, { maxLength: 5 }), scriptsArb, (files, scripts) => {
+  it("workspace 根永不产裸 tsc 门禁；tsc 门禁 ⇔ 非 workspace 且有 package.json + tsconfig.json", async () => {
+    await fcAssert(
+      fcProperty(fcArray(fileNameArb, { maxLength: 5 }), scriptsArb, (files, scripts) => {
         const root: ProjectRoot =
           scripts === undefined ? { root: "/proj", files } : { root: "/proj", files, scripts };
         const gates = detectGate([root]);
@@ -241,19 +255,17 @@ describe("detectGate 的白名单与优先级性质", () => {
 });
 
 describe("EditAccumulator 记录编辑的性质", () => {
-  const pathArb = fc
-    .tuple(
-      fc.constantFrom("src", "lib", "scripts"),
-      fc.stringMatching(/^[a-z][a-z0-9]{0,5}$/u),
-      fc.constantFrom("ts", "tsx", "js", "py", "rs", "sh", "md"),
-    )
-    .map(([dir, stem, ext]) => `${dir}/${stem}.${ext}`);
+  const pathArb = fcTuple(
+    fcConstantFrom("src", "lib", "scripts"),
+    fcStringMatching(/^[a-z][a-z0-9]{0,5}$/u),
+    fcConstantFrom("ts", "tsx", "js", "py", "rs", "sh", "md"),
+  ).map(([dir, stem, ext]) => `${dir}/${stem}.${ext}`);
 
-  it("drain 只取走门禁用的那几种后缀的路径；容量上限与 droppedCount 相互对得上", () => {
-    fc.assert(
-      fc.property(
-        fc.array(pathArb, { maxLength: 12 }),
-        fc.integer({ min: 1, max: 6 }),
+  it("drain 只取走门禁用的那几种后缀的路径；容量上限与 droppedCount 相互对得上", async () => {
+    await fcAssert(
+      fcProperty(
+        fcArray(pathArb, { maxLength: 12 }),
+        fcInteger({ min: 1, max: 6 }),
         (paths, maxFiles) => {
           const acc = new EditAccumulator({ maxFiles });
           for (const filePath of paths) {
@@ -287,9 +299,9 @@ describe("EditAccumulator 记录编辑的性质", () => {
 });
 
 describe("resolveGatewayUrl 与 isCredentialSafeUrl 的 fail-closed 性质", () => {
-  it("任意串要么回空串、要么是无 query/fragment/userinfo 的 http(s) 基址", () => {
-    fc.assert(
-      fc.property(fc.string({ maxLength: 60 }), (raw) => {
+  it("任意串要么回空串、要么是无 query/fragment/userinfo 的 http(s) 基址", async () => {
+    await fcAssert(
+      fcProperty(fcString({ maxLength: 60 }), (raw) => {
         const resolved = resolveGatewayUrl(raw);
         if (resolved !== "") {
           assert.ok(/^https?:\/\//u.test(resolved), resolved);
@@ -300,9 +312,9 @@ describe("resolveGatewayUrl 与 isCredentialSafeUrl 的 fail-closed 性质", () 
     );
   });
 
-  it("明文 https 恒真；明文 http 非回环恒假；垃圾串恒假", () => {
-    fc.assert(
-      fc.property(unsafeUrlArb, (url) => {
+  it("明文 https 恒真；明文 http 非回环恒假；垃圾串恒假", async () => {
+    await fcAssert(
+      fcProperty(unsafeUrlArb, (url) => {
         assert.equal(isCredentialSafeUrl(url), false);
       }),
     );
@@ -313,9 +325,9 @@ describe("resolveGatewayUrl 与 isCredentialSafeUrl 的 fail-closed 性质", () 
 });
 
 describe("buildFeedbackText 压成一行与空证据时的返回契约", () => {
-  it("failure 值单行化：输出恰两行（渲染模板 + 证据声明）；空 failure 回空串", () => {
-    fc.assert(
-      fc.property(commandArb, failureArb, (command, failure) => {
+  it("failure 值单行化：输出恰两行（渲染模板 + 证据声明）；空 failure 回空串", async () => {
+    await fcAssert(
+      fcProperty(commandArb, failureArb, (command, failure) => {
         const input = { command, root: "/proj", failure };
         const text = buildFeedbackText(input, zh);
         if (failure.trim().length === 0) {

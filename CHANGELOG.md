@@ -5,6 +5,31 @@
 版本标题不写发布日期（各版发布时间以 npm registry 为准，`npm view <包名> time` 取得到），并按需
 增设标准六类之外的小节（如 `Tests`、`Not changed, deliberately`）。
 
+## 0.1.18
+
+### 退役
+
+本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的质检段。
+新装请直接装 sentinel；已装本包的机器按 README 横幅里那三步换过去。
+
+### rc.3 宿主适配
+
+本版同时跟随 dsh `0.3.0-rc.3` 宿主线，并把 shared 下限经根 catalog 抬到 `^0.3.6`。
+
+### Changed
+
+- **宿主契约整组抬到 0.3.0-rc.3。** `engines.dsh` 与各 `@deepseek-ai/dsh-*` peer 窗口改为 `^0.3.0-rc.3`，开发钉版同步 `0.3.0-rc.3`；cordis / schemastery 随宿主族到 `4.2.1` / `3.20.1`，`fast-check` 到 `5.0.0`。两份 README 的徽章、宿主窗口与 shared 下限改为 `^0.3.6`。
+- **会话事件改读 `observation.data.readEvents()`。** `SessionObservationFace` 改取 `data`；`resolveEventWindow` 与改为异步的 `childLedgerSnapshot` 统一 `await observation.data.readEvents()`，不再读已弃用的 `events` 字段。
+- **编辑台账读口只接受投影 handle。** `lib/edit-ledger-reader.ts` 删除本地双协议判别与旧 disposer 兼容，改用 shared 的 `isProjectionHandle` 并等待 `register` 返回 handle；`stateOf(session)` 读台账，`dispose()` 释放。
+- **会话面板活动源迁到 `sessionPanelActivities`。** `src/activity.ts` 改用官方 `SessionPanelActivity` / `SessionPanelActivityItem`，活动项带 `text: title()`；`src/client-entry.ts` 的 inject 由 `sessionActivities` 改为 `sessionPanelActivities`，注册方法由 `registerSource` 改为 `register`。
+- **开发依赖补 `@deepseek-ai/dsh-session-data`。** 供 `host.ts` 的会话观察类型检查使用；`pnpm-workspace.yaml` 的 override 与锁文件同步。
+- **CI tarball 探针改用 `probe-install.mjs`。** 新增由伞根投影的 `probe-install.mjs`；CI 在一次性目录写 `.probe-install-ok` 后以 `npm ci` 按锁文件 integrity 安装 tarball，`tsconfig.build-scripts.json` 收入该文件。
+- **配置接上 shared。** `oxfmt.config.ts` 改用 shared 的 `definePackageOxfmtConfig()`；两份 README 顶部加并入 sentinel 横幅，中英文 locale 描述补一句「已并入 @jayyuen66/dsh-sentinel 的质检段」。
+
+### Tests
+
+- 活动源、客户端卡片、编辑台账读口、宿主契约与属性测试同步到 `sessionPanelActivities`、`data.readEvents()` 与 handle-only 协议，属性测试适配 `fast-check` 5.0.0。
+
 ## 0.1.17
 
 ### alpha.4 宿主适配

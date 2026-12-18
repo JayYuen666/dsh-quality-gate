@@ -147,8 +147,8 @@ import type { EditLedgerReader, ProjectionsRegistry } from "./lib/edit-ledger-re
  * dsh-session 的类型声明里那三个废弃标记，指向 Agent Note
  * "Deprecate synchronous session event reads"）。增量读取官方给的就是 `observeSession`——它按
  * sessionId 精确读：lib/types/observation.d.ts 的 SessionObservation 返回一个不可变切片，
- * `events: readonly SessionEvent[]` 和 `inheritedEventCount: SessionLogOffset`
- * 一次给全，记录编辑要用的这两样都不必再从 session 对象上找。
+ * 事件正文经 `observation.data.readEvents()` 异步读取，fork 切点由 `inheritedEventCount`
+ * 给出，记录编辑要用的这两样都不必再从 session 对象上找，也不读已弃用的 `events` 字段。
  *
  * ⚠ 替代接口是**异步**的。本包的读取点在 `agent/turn-stopping`（官方 `@mode serial`，installed
  * @deepseek-ai/dsh-agent/lib/types/runtime-types.d.ts 的 AgentEvents 声明）的监听器里，迁移后那一次读要在
@@ -166,14 +166,14 @@ import type { EditLedgerReader, ProjectionsRegistry } from "./lib/edit-ledger-re
  * 判成多余的守卫，所以按官方签名重写这个方法、把返回类型换成下面的 `SessionObservationFace`；
  * 运行时那一次读仍然由宿主注入的官方实现完成。
  */
-/** 官方返回结果在本包里用到的那部分：`events` 直接取官方那个字段，`inheritedEventCount` 按
- *  运行时的实际形状改成可以为空（官方类型和运行结果不一致，见上面的说明）。`Disposable` 也一起收下：官方
+/** 官方返回结果在本包里用到的那部分：事件正文经 `data.readEvents()` 读取，
+ *  `inheritedEventCount` 按运行时的实际形状改成可以为空（官方类型和运行结果不一致，见上面的说明）。`Disposable` 也一起收下：官方
  *  `SessionObservation extends Disposable`，冷读返回的是 prepared lease，它按引用计数固定住
  *  上游缓存条目，refs 归零之后才允许被容量驱逐。窄接口不收这个字段，就等于认定"上游不需要释放"——
  *  漏释放就是这么来的。 */
 type SessionObservationFace = Pick<
   SessionObservation,
-  "events" | "header" | "cursor" | "projections" | keyof Disposable
+  "data" | "header" | "cursor" | "projections" | keyof Disposable
 > & {
   readonly inheritedEventCount: SessionLogOffset | undefined;
 };
@@ -1101,19 +1101,19 @@ function isEditTool(name: string): boolean {
   return EDIT_TOOLS.has(name);
 }
 
-/** 判断交回的是不是数组（**不是** type predicate，因此不产生类型收窄；理由见 resolveEventWindow）。 */
-function isArrayDelivery(value: unknown): boolean {
+/** 判断交回的是不是数组：类型谓词维持官方 `readonly SessionEvent[]` 形状，避免退成 any[]。 */
+function isArrayDelivery(value: unknown): value is readonly SessionEvent[] {
   return Array.isArray(value);
 }
 
 /**
  * 算事件游标的读取窗口：取 fork 位置下限和上次已读到的 seq 中较大的那个，返回起始 seq 与这一批事件。
  * 事件流取自官方的 `ctx.sessionQuery.observeSession(sessionId)`（见上面 SessionQueryFace：
- * 一次返回 `events` 和 `inheritedEventCount`）。两条退路一律返回 `undefined`（调用方直接
+ * 一次返回 observation，事件正文经 `observation.data.readEvents()` 异步读取）。两条退路一律返回 `undefined`（调用方直接
  * 返回，**游标不推进**、也不误报）：① `observeSession` 抛错或拒绝（会话已卸载、存储读不出来）；
- * ② 返回的 events 不是数组（不符合契约的交付，由 `isArrayDelivery` 这个**布尔**判断挡住——不用
- * `Array.isArray` 做守卫收窄类型，它会把官方 `readonly SessionEvent[]` 塌成 `any[]`，类型立刻失效，
- * 还把 any 传进后面的记录逻辑）。`sessionQuery` 服务本身不存在是第三条退路，判断写在
+ * ② 返回的 events 不是数组（不符合契约的交付，由 `isArrayDelivery` 类型谓词挡住并维持官方
+ * `readonly SessionEvent[]` 形状，避免 `Array.isArray` 把类型塌成 `any[]`）。`sessionQuery`
+ * 服务本身不存在是第三条退路，判断写在
  * `readEditedFiles`（只有那里能发只提示一次的 warn）。
  * 窗口仍然**由本地按 from 切片**：观察接口给的是从日志开头连续的切片（`seq = log.length`
  * 这个连续性契约，installed dsh-session/lib/index.js 的注记），而 `from` 是本包游标算出来的
@@ -1140,8 +1140,9 @@ async function resolveEventWindow(
     const forkCut = observation.inheritedEventCount ?? 0;
     const seen = lastSeq.get(sessionId);
     const from = Math.max(forkCut, seen ?? Math.max(forkCut, firstFrom));
-    if (isArrayDelivery(observation.events)) {
-      window = { from, events: observation.events.slice(from) };
+    const events: unknown = await observation.data.readEvents();
+    if (isArrayDelivery(events)) {
+      window = { from, events: events.slice(from) };
     }
   } catch {
     // gates-allow: 观察接口读不出来时不推进游标；这里不能 return，finally 必须归还 lease
@@ -2007,14 +2008,16 @@ interface ChildLedgerSnapshot {
  * @param observation - `observeSession(id, { projectionMode: "all" })` 的切面
  * @returns 脱离 observation 的普通值
  */
-function childLedgerSnapshot(observation: SessionObservationFace): ChildLedgerSnapshot {
+async function childLedgerSnapshot(
+  observation: SessionObservationFace,
+): Promise<ChildLedgerSnapshot> {
   const inherited = observation.inheritedEventCount ?? 0;
   const headerCwd = isRecord(observation.header) ? observation.header.cwd : undefined;
   let state: EditLedgerState = {
     cwd: typeof headerCwd === "string" ? headerCwd : "",
     edits: [],
   };
-  for (const event of observation.events) {
+  for (const event of await observation.data.readEvents()) {
     const seq = fieldOf(event, "seq");
     if (typeof seq === "number" && seq >= inherited) {
       state = editLedgerProjection.apply(state, event);
@@ -2301,7 +2304,7 @@ async function mergeTeamLedgers(
           projectionMode: "all",
           signal: cold,
         });
-        const snapshot = childLedgerSnapshot(observation);
+        const snapshot = await childLedgerSnapshot(observation);
         absorbChildLedger(rt, member, snapshot, note, namesByPath);
       } catch (error) {
         // gates-allow: 单个队友的编辑台账读不到只记一次警告，其余成员照常聚合

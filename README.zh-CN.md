@@ -12,7 +12,7 @@
   <a href="https://github.com/JayYuen666/dsh-quality-gate/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JayYuen666/dsh-quality-gate/ci.yml?branch=main&style=flat-square&label=ci" alt="ci" /></a>
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.2.3--alpha.4-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -28,6 +28,11 @@
 </p>
 
 **一个 [dsh](https://github.com/deepseek-ai/deepseek-harness) 插件：回合结束时的质量门禁——本轮改过代码/配置文件，就在回合结束前跑该项目自己声明的检查；未通过经 `agent.followup` 注入修复指令、开新回合接着修，配额与总预算封顶。**
+
+> [!IMPORTANT]
+> 本包已并入 [`@jayyuen66/dsh-sentinel`](https://www.npmjs.com/package/@jayyuen66/dsh-sentinel)，成为它的质检段。新装请直接装 sentinel；本包仍然装得上，但不再接收功能改动。
+>
+> 换过去的顺序：装 sentinel → 从 profile 里移除本包 → 重启 dsh。
 
 ## <img src="https://api.iconify.design/lucide/shield.svg?color=%23658EFF&height=22" height="22" width="22" align="absmiddle" alt="" /> 它做什么
 
@@ -46,8 +51,8 @@ dsh plugin --profile web add @jayyuen66/dsh-quality-gate
 卸载：`dsh plugin --profile web remove @jayyuen66/dsh-quality-gate`。包在公共 npm 上，安装不需要凭据，也不需要配作用域源。
 
 - **要求 Node.js `>=24.22.3`。** 本包统一声明这一下限；宿主能否启动仍由宿主自己的 `engines.node` 决定。产物按这一档构建，并使用 `AbortSignal.any` 这类较新的运行时能力。
-- **要求宿主 `dsh` 在 `0.2.3-alpha.4` 这条宿主线上。** 宿主读取的版本要求是 `engines.dsh`（`^0.2.3-alpha.4`），兼容性**只由它决定**；预发布版本参与范围比较，`0.3.0` 及以后要走明确承担风险的授权命令 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
-- **运行时依赖 `@jayyuen66/dsh-plugin-shared` 必须在同一 registry 上且不低于 `0.3.4`**（单实例锁、占位符插值、卡片样式注入与带 guard 的越界保存门禁都从它导入，工具失败身份另读 `ToolResultRecord.error`），否则整组 404 或装载时报 `does not provide an export named ...`。
+- **要求宿主 `dsh` 在 `0.3.0-rc.3` 这条宿主线上。** 宿主读取的版本要求是 `engines.dsh`（`^0.3.0-rc.3`），兼容性**只由它决定**；预发布版本参与范围比较，窗口外的宿主走明确承担风险的授权命令 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口是滚动的：本包在发布时把窗口内的每个已发布宿主版本逐版取证，窗口滚动后重新取证，不把这一句里的版本号当长期承诺。
+- **运行时依赖 `@jayyuen66/dsh-plugin-shared` 必须在同一 registry 上且不低于 `0.3.6`**（经伞根 catalog 声明为 `^0.3.6`；单实例锁、占位符插值、卡片样式注入与带 guard 的越界保存门禁都从它导入，工具失败身份另读 `ToolResultRecord.error`），否则整组 404 或装载时报 `does not provide an export named ...`。
 - **`typescript` 与 `zod` 是真实的 `dependencies`。** `tsc` 门禁优先用工程自己装的编译器，其次随包那份；运行时不联网、从不走 `npx` 下载。`zod` 校验编辑台账与设置卡的形状，版本走伞根 catalog，client 产物保持 `require("zod")` 外部化。
 - **`@deepseek-ai/*` 不进 `dependencies`**（`test/publish-manifest.test.ts` 钉着）：`schemastery` 由宿主提供（只有宿主 fork 认 `.volatile()`），`dsh-credentials` 与 `dsh-typert-protocol` 的值导入落在 `peerDependencies`。本地目录安装需 pnpm ≥ 12.3.0。
 

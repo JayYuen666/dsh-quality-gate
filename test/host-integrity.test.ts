@@ -111,24 +111,28 @@ function noopDispose(): void {
 
 /**
  * 观察面替身的交付：读 fired session 上夹具挂的那份日志与 fork 切点（**只有测试侧**读
- * snapshotEvents 闭包——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
+ * fixtureEvents——生产侧已改走官方 ctx.sessionQuery.observeSession，见 host.ts 的
  * SessionQueryFace）。返回类型刻意留 unknown，好让被测代码自己那句数组判断和"交回来的不是数组"那一档
  * 照样能走到。
  */
 function observationOfFiredSession(): {
-  events: unknown;
+  data: { readEvents: () => Promise<unknown> };
   inheritedEventCount: number | undefined;
   [Symbol.dispose]: () => void;
 } {
   const session = firedSession as
-    | { snapshotEvents?: (from?: number) => unknown; inheritedEventCount?: number | undefined }
+    | { fixtureEvents?: (from?: number) => unknown; inheritedEventCount?: number | undefined }
     | undefined;
-  const raw = typeof session?.snapshotEvents === "function" ? session.snapshotEvents(0) : [];
+  const raw = typeof session?.fixtureEvents === "function" ? session.fixtureEvents(0) : [];
   // 刻意**不**在这里补默认值：夹具没挂 fork 切点时就这样返回 undefined，让被测代码自己那句
   // `observation.inheritedEventCount ?? 0` 的兜底分支真的被走到（在这里替它补默认值，就等于把
   // 那条分支从覆盖率与语义上一起抹掉）。
   const cut = session?.inheritedEventCount;
-  return { events: raw, inheritedEventCount: cut, [Symbol.dispose]: noopDispose };
+  return {
+    data: { readEvents: async () => raw },
+    inheritedEventCount: cut,
+    [Symbol.dispose]: noopDispose,
+  };
 }
 
 interface MockCtx {
@@ -172,7 +176,7 @@ interface MockCtx {
    */
   sessionQuery?: {
     observeSession: (id: string) => Promise<{
-      events: unknown;
+      data: { readEvents: () => Promise<unknown> };
       inheritedEventCount: number | undefined;
       [Symbol.dispose]: () => void;
     }>;
@@ -279,7 +283,7 @@ function makeCtx(): MockCtx {
     },
     on(event, handler) {
       // 记下这次 fire 的是哪个 agent.session，好让观察用的替身返回夹具自己挂的日志
-      // （**只有测试侧**读它；生产侧已不读 snapshotEvents）。
+      // （**只有测试侧**读它；生产侧不读该夹具字段）。
       ctx.handlers[event] = (payload: unknown) => {
         // 载荷必是宿主交出的事件对象（类型声明里已投影为非空），故首段不加 `?.`；
         // `agent` 是可缺字段，那一段守卫保留。
@@ -390,7 +394,7 @@ function makeAgent(
   session: {
     id: string;
     header: Record<string, unknown>;
-    snapshotEvents: (from?: number) => unknown[];
+    fixtureEvents: (from?: number) => unknown[];
   };
   status: string;
   inbox: { nextTurn?: unknown[]; nextStep?: unknown[] };
@@ -400,7 +404,7 @@ function makeAgent(
     session: {
       id: sessionId,
       header,
-      snapshotEvents: (from?: number) => log.slice(from ?? 0),
+      fixtureEvents: (from?: number) => log.slice(from ?? 0),
     },
     status: "running",
     inbox: { nextTurn: [], nextStep: [] },
@@ -1098,7 +1102,7 @@ describe("quality-gate门禁的完整性", () => {
     it("sessionQuery 未装配（官方的观察接口不在）→门禁不跑、不误报，并且点名一次", async () => {
       const ctx = makeCtx();
       const root = makeProject("noreader");
-      // 迁移前这一档是「session 上没有 snapshotEvents」；记录改走官方 ctx.sessionQuery 之后，
+      // 迁移前这一档是「session 上没有同步事件读取」；记录改走官方 ctx.sessionQuery 之后，
       // 同一档降级的新形态就是该服务未装配（精简 profile / 尚未 provide）。
       Reflect.deleteProperty(ctx, "sessionQuery");
       applyWith(ctx);
@@ -1197,7 +1201,7 @@ describe("quality-gate门禁的完整性", () => {
       let leased = 0;
       let released = 0;
       const leasedObservation = (): {
-        events: unknown;
+        data: { readEvents: () => Promise<unknown> };
         inheritedEventCount: number | undefined;
         [Symbol.dispose]: () => void;
       } => {
@@ -1225,7 +1229,7 @@ describe("quality-gate门禁的完整性", () => {
         observeSession: async () => {
           badLeased += 1;
           return {
-            events: { not: "an array" },
+            data: { readEvents: async () => ({ not: "an array" }) },
             inheritedEventCount: undefined,
             [Symbol.dispose]: () => void (badReleased += 1),
           };
@@ -1255,21 +1259,21 @@ describe("quality-gate门禁的完整性", () => {
       assert.equal(rejecting.specs.length, 0, "被拒绝 ⇒ 不推进游标、不开门禁");
     });
 
-    it("snapshotEvents 返回非数组 → 游标不推进、不误报通过", async () => {
+    it("观察读取返回非数组 → 游标不推进、不误报通过", async () => {
       const ctx = makeCtx();
       const root = makeProject("badarr");
       applyWith(ctx);
       const log: unknown[] = [editEvent(fileIn(root))];
       const agent = makeAgent(ctx, "s-badarr", log, { cwd: root });
-      // type-escape: 生产侧已不读 snapshotEvents；测试要替换它伪造非数组返回以触达防御分支
-      const session = agent.session as unknown as { snapshotEvents: (from?: number) => unknown };
-      session.snapshotEvents = () => ({ not: "an array" });
+      // type-escape: 生产侧只读观察接口；测试替换夹具事件读取伪造非数组返回以触达防御分支
+      const session = agent.session as unknown as { fixtureEvents: (from?: number) => unknown };
+      session.fixtureEvents = () => ({ not: "an array" });
       stop(ctx, agent, 1);
       await sleep(20);
       assert.equal(ctx.specs.length, 0, "非数组事件窗：读不出编辑，不误跑也不误报");
       assert.equal(ctx.followupCalls.length, 0);
       // 游标必须没被非数组结果污染：恢复正常读法后，同一批编辑照样被查到
-      session.snapshotEvents = (from?: number) => log.slice(from ?? 0);
+      session.fixtureEvents = (from?: number) => log.slice(from ?? 0);
       stop(ctx, agent, 2);
       await sleep(20);
       assert.equal(ctx.specs.length, 1, "游标没被污染 → 不会静默丢掉门禁");
@@ -1327,7 +1331,7 @@ describe("quality-gate门禁的完整性", () => {
       const ctx = makeCtx();
       const root = makeProject("dispose-read");
       const read = Promise.withResolvers<{
-        events: unknown[];
+        data: { readEvents: () => Promise<unknown[]> };
         inheritedEventCount: number | undefined;
         [Symbol.dispose]: () => void;
       }>();
@@ -1341,7 +1345,7 @@ describe("quality-gate门禁的完整性", () => {
       const unload = disposer() as Promise<void>;
       await sleep(5);
       read.resolve({
-        events: [editEvent(fileIn(root))],
+        data: { readEvents: async () => [editEvent(fileIn(root))] },
         inheritedEventCount: undefined,
         [Symbol.dispose]: noopDispose,
       });
@@ -1387,7 +1391,7 @@ describe("quality-gate门禁的完整性", () => {
       const ctx = makeCtx();
       const root = makeProject("dispose-merge");
       const cold = Promise.withResolvers<{
-        events: unknown[];
+        data: { readEvents: () => Promise<unknown[]> };
         inheritedEventCount: number | undefined;
         [Symbol.dispose]: () => void;
       }>();
@@ -1405,7 +1409,11 @@ describe("quality-gate门禁的完整性", () => {
       await sleep(10);
       const unload = ctx.effects.at(-1)!() as Promise<void>;
       await sleep(5);
-      cold.resolve({ events: [], inheritedEventCount: undefined, [Symbol.dispose]: noopDispose });
+      cold.resolve({
+        data: { readEvents: async () => [] },
+        inheritedEventCount: undefined,
+        [Symbol.dispose]: noopDispose,
+      });
       await unload;
       await sleep(20);
       assert.equal(ctx.specs.length, 0, "卸载后后台批次不得再发门禁");
